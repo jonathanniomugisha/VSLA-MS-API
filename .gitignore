@@ -1,0 +1,20 @@
+# Environment secrets
+.env
+.env.*
+
+# Composer dependencies
+/vendor/
+
+# Logs and temporary files
+/storage/logs/
+/*.log
+
+# IDE and operating system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.bak

@@ -1,0 +1,940 @@
+openapi: 3.0.3
+info:
+  title: VSLA-MS REST API
+  version: 1.0.0
+  description: API for managing VSLA groups, members, savings, loans, repayments and fines.
+servers:
+  - url: http://localhost/VSLA_MS_API/public
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    Page:
+      in: query
+      name: page
+      description: One-based page number.
+      schema: {type: integer, minimum: 1, default: 1}
+    PerPage:
+      in: query
+      name: per_page
+      description: Results per page; maximum 100.
+      schema: {type: integer, minimum: 1, maximum: 100, default: 25}
+    Search:
+      in: query
+      name: search
+      description: Case-insensitive literal search; maximum 100 characters.
+      schema: {type: string, maxLength: 100}
+    GroupId:
+      in: query
+      name: group_id
+      description: Non-admin users are scoped to their own group. Whether group_id can be omitted depends on the endpoint.
+      schema: {type: integer, minimum: 1}
+    MemberId:
+      in: query
+      name: member_id
+      schema: {type: integer, minimum: 1}
+    FromDate:
+      in: query
+      name: from
+      description: Inclusive start date in YYYY-MM-DD format.
+      schema: {type: string, format: date}
+    ToDate:
+      in: query
+      name: to
+      description: Inclusive end date in YYYY-MM-DD format.
+      schema: {type: string, format: date}
+  schemas:
+    Error:
+      type: object
+      properties:
+        success: {type: boolean, example: false}
+        message: {type: string, example: Validation failed}
+    GroupCreate:
+      type: object
+      required: [name, location, share_value]
+      properties:
+        name: {type: string, maxLength: 120, example: Icyizere Savings Group}
+        location: {type: string, maxLength: 180, example: Gasabo, Kigali}
+        meeting_day: {type: string, nullable: true, example: Saturday}
+        share_value: {type: number, minimum: 0, example: 1000}
+    GroupUpdate:
+      type: object
+      properties:
+        name: {type: string, maxLength: 120, example: Icyizere Savings Group}
+        location: {type: string, maxLength: 180, example: Gasabo, Kigali}
+        meeting_day: {type: string, nullable: true, example: Saturday}
+        share_value: {type: number, minimum: 0, example: 1000}
+    AdminUserCreate:
+      type: object
+      required: [full_name, email, password, role]
+      properties:
+        full_name: {type: string, example: Aline Uwase}
+        email: {type: string, format: email, example: aline@example.com}
+        password: {type: string, format: password, minLength: 12, example: ExamplePass123!}
+        phone: {type: string, nullable: true, example: "0780000000"}
+        role: {type: string, enum: [admin, chairperson, treasurer, secretary, auditor, member], example: member}
+        group_id: {type: integer, nullable: true, example: 1}
+        status: {type: string, enum: [active, pending, suspended], default: active, example: active}
+    AdminUserUpdate:
+      type: object
+      properties:
+        full_name: {type: string, example: Aline Uwase}
+        email: {type: string, format: email, example: aline@example.com}
+        phone: {type: string, nullable: true, example: "0780000000"}
+        role: {type: string, enum: [admin, chairperson, treasurer, secretary, auditor, member], example: treasurer}
+        group_id: {type: integer, example: 1}
+        status: {type: string, enum: [active, pending, suspended], example: active}
+        created_at: {type: string, format: date-time, readOnly: true, example: "2026-12-16 15:25:24"}
+    MemberCreate:
+      type: object
+      required: [full_name, email, password, group_id]
+      properties:
+        full_name: {type: string, example: Aline Uwase}
+        email: {type: string, format: email, example: aline@example.com}
+        password: {type: string, format: password, minLength: 8, example: MemberPass123}
+        phone: {type: string, nullable: true, example: "0780000000"}
+        group_id: {type: integer, minimum: 1, example: 1}
+    MemberUpdate:
+      type: object
+      properties:
+        full_name: {type: string, example: Aline Uwase}
+        phone: {type: string, nullable: true, example: "0780000000"}
+        status: {type: string, enum: [active, pending, suspended], example: active}
+        role: {type: string, enum: [member, treasurer, secretary, auditor, chairperson], example: member}
+    MemberApproval:
+      type: object
+      required: [status]
+      properties:
+        status: {type: string, enum: [active, suspended], example: active}
+    SavingCreate:
+      type: object
+      required: [member_id, amount, transaction_date]
+      properties:
+        member_id: {type: integer, minimum: 1, example: 2}
+        amount: {type: number, minimum: 0, exclusiveMinimum: true, example: 5000}
+        transaction_date: {type: string, format: date, example: "2026-12-16"}
+        note: {type: string, nullable: true, maxLength: 255, example: Weekly contribution}
+    LoanCreate:
+      type: object
+      required: [principal, purpose]
+      properties:
+        principal: {type: number, minimum: 0, exclusiveMinimum: true, example: 50000}
+        purpose: {type: string, maxLength: 255, example: Small business}
+        interest_rate: {type: number, minimum: 0, default: 0, example: 5}
+        member_id: {type: integer, minimum: 1, description: "Required when the authenticated user is not the borrower.", example: 2}
+    LoanDecision:
+      type: object
+      required: [status]
+      properties:
+        status: {type: string, enum: [approved, rejected], example: approved}
+    RepaymentRequestCreate:
+      type: object
+      required: [loan_id, amount]
+      properties:
+        loan_id: {type: integer, minimum: 1, example: 1}
+        amount: {type: number, minimum: 0, exclusiveMinimum: true, example: 10000}
+    RepaymentDecision:
+      type: object
+      required: [status]
+      properties:
+        status: {type: string, enum: [approved, rejected], example: approved}
+        decision_note: {type: string, nullable: true, maxLength: 255, example: Reviewed at group meeting}
+    RepaymentRecord:
+      type: object
+      required: [request_id, paid_on]
+      properties:
+        request_id: {type: integer, minimum: 1, example: 1}
+        paid_on: {type: string, format: date, example: "2026-12-16"}
+    FineCreate:
+      type: object
+      required: [member_id, reason, amount, assigned_on]
+      properties:
+        member_id: {type: integer, minimum: 1, example: 2}
+        reason: {type: string, maxLength: 255, example: Missed meeting}
+        amount: {type: number, minimum: 0, exclusiveMinimum: true, example: 1000}
+        assigned_on: {type: string, format: date, example: "2026-12-16"}
+    FineUpdate:
+      type: object
+      required: [status]
+      properties:
+        status: {type: string, enum: [paid, waived], example: paid}
+security:
+  - bearerAuth: []
+paths:
+  /api/health:
+    get:
+      security: []
+      summary: Check API and database connectivity
+      responses:
+        '200':
+          description: API, database, and required schema are available
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: {type: boolean, example: true}
+                  data:
+                    type: object
+                    properties:
+                      status: {type: string, example: ok}
+                      database: {type: string, example: connected}
+                      schema: {type: string, example: ready}
+        '503':
+          description: Database unavailable or schema incomplete
+  /api/register:
+    post:
+      security: []
+      summary: Submit member registration (pending approval)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [full_name, email, password]
+              properties:
+                full_name: {type: string, example: Aline Uwase}
+                email: {type: string, format: email, example: aline@example.com}
+                password: {type: string, format: password, minLength: 8, example: StrongPass123}
+                phone: {type: string, example: "0780000000"}
+                group_id: {type: integer, nullable: true, example: 1}
+      responses:
+        '201': {description: Registration submitted}
+        '422': {description: Validation error}
+  /api/login:
+    post:
+      security: []
+      summary: Authenticate and receive JWT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: {type: string, format: email, example: admin@example.com}
+                password: {type: string, format: password, example: ChangeThisPassword!}
+      responses:
+        '200': {description: Login successful}
+        '401': {description: Invalid credentials}
+        '403': {description: Account is pending approval or suspended}
+  /api/me:
+    get:
+      summary: Get authenticated user
+      responses:
+        '200': {description: User profile}
+        '401': {description: Missing or invalid token}
+  /api/admin/users:
+    get:
+      summary: List all users (admin only)
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/GroupId'
+        - in: query
+          name: role
+          schema: {type: string, enum: [admin, chairperson, treasurer, secretary, auditor, member]}
+        - in: query
+          name: status
+          schema: {type: string, enum: [active, pending, suspended]}
+      responses:
+        '200': {description: Users without password hashes}
+        '401': {description: Missing or invalid token}
+        '403': {description: Admin role required}
+    post:
+      summary: Create a user and assign role, group, and status (admin only)
+      description: Non-admin roles require a valid group_id. Passwords must be at least 12 characters.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminUserCreate'
+            example:
+              full_name: Aline Uwase
+              email: aline@example.com
+              password: ExamplePass123!
+              role: member
+              group_id: 1
+              status: active
+      responses:
+        '201': {description: User created}
+        '403': {description: Admin role required}
+        '409': {description: Email already exists}
+        '422': {description: Invalid user data}
+  /api/admin/users/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: {type: integer}
+    get:
+      summary: Get one user's editable profile (admin only)
+      description: Returns the current profile fields without a password hash. Use these values in the PUT body; created_at is read-only.
+      responses:
+        '200': {description: User profile}
+        '401': {description: Missing or invalid token}
+        '403': {description: Admin role required}
+        '404': {description: User not found}
+    put:
+      summary: Update a user's profile (admin only)
+      description: Accepts a full profile or only changed fields. Email must be unique. created_at is read-only. Prevents disabling/demoting the current or last active administrator.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminUserUpdate'
+            example:
+              full_name: Mutoni Judith
+              email: judith@gmail.com
+              phone: "0790070872"
+              role: treasurer
+              group_id: 1
+              status: active
+              created_at: "2026-12-16 15:25:24"
+      responses:
+        '200':
+          description: User updated; returns the profile selected by the path ID
+          content:
+            application/json:
+              example:
+                success: true
+                message: User updated
+                data:
+                  id: 11
+                  full_name: Mutoni Judith
+                  email: judith@gmail.com
+                  phone: "0790070872"
+                  role: treasurer
+                  group_id: 1
+                  status: active
+                  created_at: "2026-12-16 15:25:24"
+        '403': {description: Admin role required}
+        '404': {description: User or group not found}
+        '409': {description: Email already exists or last active administrator cannot be changed}
+        '422': {description: Invalid user data}
+  /api/admin/audit-logs:
+    get:
+      summary: Review security and activity audit logs (admin only)
+      parameters:
+        - in: query
+          name: limit
+          description: Maximum results; maximum 200.
+          schema: {type: integer, minimum: 1, maximum: 200, default: 100}
+        - in: query
+          name: offset
+          description: Number of matching records to skip; maximum 10000000.
+          schema: {type: integer, minimum: 0, maximum: 10000000, default: 0}
+        - in: query
+          name: action
+          schema: {type: string, maxLength: 100}
+        - in: query
+          name: entity
+          schema: {type: string, maxLength: 60}
+        - in: query
+          name: user_id
+          schema: {type: integer, minimum: 1}
+        - $ref: '#/components/parameters/FromDate'
+        - $ref: '#/components/parameters/ToDate'
+      responses:
+        '200': {description: Recent security and activity events}
+        '403': {description: Admin role required}
+  /api/groups:
+    get:
+      summary: List all groups (admin only)
+      description: Returns all groups by default. Only administrators can list groups.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+        - $ref: '#/components/parameters/Search'
+        - $ref: '#/components/parameters/GroupId'
+      responses:
+        '200': {description: Group list}
+        '401': {description: Missing or invalid token}
+        '403': {description: Admin role required}
+    post:
+      summary: Create group (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupCreate'
+            example:
+              name: Icyizere Savings Group
+              location: Gasabo, Kigali
+              meeting_day: Saturday
+              share_value: 1000
+      responses:
+        '201': {description: Created}
+        '403': {description: Forbidden}
+  /api/groups/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: {type: integer}
+    get:
+      summary: Get group
+      responses:
+        '200': {description: Group}
+        '404': {description: Not found}
+    put:
+      summary: Update group (admin or chairperson)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupUpdate'
+            example:
+              meeting_day: Friday
+      responses:
+        '200': {description: Updated}
+    delete:
+      summary: Delete group (admin only)
+      responses:
+        '200': {description: Deleted}
+  /api/members:
+    get:
+      summary: List members in one group
+      description: Administrators and group officers can list group members. A member can retrieve only their own member record.
+      parameters:
+        - in: query
+          name: group_id
+          required: true
+          description: The group whose members to return.
+          schema: {type: integer, minimum: 1, example: 1}
+      responses:
+        '200': {description: Members visible to the authenticated user}
+        '401': {description: Missing or invalid token}
+        '403': {description: Requested group is outside the user's access}
+        '404': {description: Group not found}
+        '422': {description: group_id is required or invalid}
+    post:
+      summary: Create member (admin, chairperson, secretary)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MemberCreate'
+            example:
+              full_name: Aline Uwase
+              email: aline@example.com
+              password: MemberPass123
+              phone: "0780000000"
+              group_id: 1
+      responses:
+        '201': {description: Created}
+  /api/members/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: {type: integer}
+    get:
+      summary: Get member
+      responses:
+        '200': {description: Member}
+    put:
+      summary: Update member
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MemberUpdate'
+            example:
+              phone: "0781111111"
+              status: active
+      responses:
+        '200': {description: Updated}
+    delete:
+      summary: Delete member
+      responses:
+        '200': {description: Deleted}
+  /api/savings/members:
+    get:
+      summary: List active members available for savings recording (treasurer only)
+      description: Returns active member IDs and names from the authenticated treasurer's group.
+      responses:
+        '200':
+          description: Active members the treasurer can select
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data, total]
+                properties:
+                  success: {type: boolean, example: true}
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [member_id, full_name]
+                      properties:
+                        member_id: {type: integer, example: 2}
+                        full_name: {type: string, example: Aline Uwase}
+                  total: {type: integer, example: 2}
+        '401': {description: Missing or invalid token}
+        '403': {description: Treasurer role required}
+  /api/savings:
+    get:
+      summary: List savings records
+      description: Members see only their own savings and may omit group_id. Administrators and group officers see the selected group's records.
+      parameters:
+        - in: query
+          name: group_id
+          required: false
+          description: Required for administrators and group officers; members may omit it to use their own group.
+          schema: {type: integer, minimum: 1, example: 1}
+      responses:
+        '200':
+          description: All group members with their savings records
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data, total]
+                properties:
+                  success: {type: boolean, example: true}
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [member_id, member_name, role, status, savings]
+                      properties:
+                        member_id: {type: integer, example: 2}
+                        member_name: {type: string, example: Aline Uwase}
+                        role: {type: string, example: member}
+                        status: {type: string, example: active}
+                        savings:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              id: {type: integer, example: 15}
+                              amount: {type: number, example: 5000}
+                              transaction_date: {type: string, format: date, example: "2026-12-16"}
+                              recorded_by: {type: integer, nullable: true, example: 3}
+                              note: {type: string, nullable: true, example: Weekly contribution}
+                  total: {type: integer, description: Number of group members returned, example: 2}
+              example:
+                success: true
+                data:
+                  - member_id: 2
+                    member_name: Aline Uwase
+                    role: member
+                    status: active
+                    savings:
+                      - id: 15
+                        amount: 5000
+                        transaction_date: "2026-12-16"
+                        recorded_by: 3
+                        note: Weekly contribution
+                  - member_id: 4
+                    member_name: Jean Mugabo
+                    role: member
+                    status: active
+                    savings: []
+                total: 2
+        '401': {description: Missing or invalid token}
+        '403': {description: Requested group is outside the user's access}
+        '404': {description: Group not found}
+        '422': {description: group_id is required or invalid}
+    post:
+      summary: Record a member's weekly savings contribution (treasurer only)
+      description: Use GET /api/savings/members to choose an active member from the treasurer's group, then submit that member_id here.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SavingCreate'
+            example:
+              member_id: 2
+              amount: 5000
+              transaction_date: "2026-12-16"
+              note: Weekly contribution
+      responses:
+        '201': {description: Created}
+        '401': {description: Missing or invalid token}
+        '403': {description: Treasurer role required}
+        '404': {description: Active member not found in the treasurer's group}
+        '422': {description: Invalid contribution amount or date}
+  /api/loans:
+    get:
+      summary: List loans visible to the authenticated user
+      description: Members see only their own loan applications and statuses. Group officers see their group's loans; admins may select a group.
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+        - $ref: '#/components/parameters/GroupId'
+        - $ref: '#/components/parameters/MemberId'
+        - $ref: '#/components/parameters/FromDate'
+        - $ref: '#/components/parameters/ToDate'
+        - in: query
+          name: status
+          schema: {type: string, enum: [pending, approved, rejected, completed]}
+      responses:
+        '200': {description: Loans}
+    post:
+      summary: Submit loan application
+      description: A member submits an application for themselves. New applications start as pending until a chairperson or admin decides them.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoanCreate'
+            example:
+              principal: 50000
+              interest_rate: 5
+              purpose: Small business
+              member_id: 2
+      responses:
+        '201':
+          description: Submitted and awaiting a chairperson or admin decision
+          content:
+            application/json:
+              example:
+                success: true
+                message: Loan application submitted and awaiting approval
+                data: {id: 1, status: pending}
+        '400': {description: Invalid JSON request body}
+        '401': {description: Missing or invalid token}
+        '403': {description: User cannot submit a loan for this group}
+        '422': {description: Invalid or incomplete loan application}
+  /api/loans/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: {type: integer}
+    get:
+      summary: Get a loan (members may access only their own)
+      responses:
+        '200': {description: Loan}
+    delete:
+      summary: Delete pending loan (chairperson or admin)
+      responses:
+        '200': {description: Deleted}
+  /api/loans/{id}/decision:
+    put:
+      summary: Approve or reject pending loan
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: {type: integer}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoanDecision'
+            example:
+              status: approved
+      responses:
+        '200': {description: Decision saved}
+  /api/repayments:
+    get:
+      summary: List recorded repayments
+      description: Members see only their own repayments and may omit group_id. Group officers see their group's records; admins may select a group.
+      parameters:
+        - in: query
+          name: group_id
+          required: false
+          description: Required for administrators and group officers; members may omit it to use their own group.
+          schema: {type: integer, minimum: 1, example: 1}
+      responses:
+        '200':
+          description: All recorded repayments for the group
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: {type: boolean, example: true}
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: {type: integer, example: 12}
+                        loan_id: {type: integer, example: 1}
+                        member_id: {type: integer, example: 2}
+                        member_name: {type: string, example: Aline Uwase}
+                        amount: {type: number, example: 10000}
+                        paid_on: {type: string, format: date, example: "2026-12-16"}
+                        received_by: {type: integer, example: 3}
+                        created_at: {type: string, format: date-time}
+                  total: {type: integer, example: 1}
+              example:
+                success: true
+                data:
+                  - id: 12
+                    loan_id: 1
+                    member_id: 2
+                    member_name: Aline Uwase
+                    amount: 10000
+                    paid_on: "2026-12-16"
+                    received_by: 3
+                    created_at: "2026-12-16T12:00:00Z"
+                total: 1
+        '401': {description: Missing or invalid token}
+        '403': {description: Requested group is outside the user's access}
+        '404': {description: Group not found}
+        '422': {description: group_id is required or invalid}
+    post:
+      summary: Record an approved repayment request (treasurer)
+      description: Records the exact amount approved in the request; the treasurer supplies the actual payment date.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RepaymentRecord'
+            example:
+              request_id: 1
+              paid_on: "2026-12-16"
+      responses:
+        '201': {description: Repayment recorded}
+        '403': {description: Treasurer role required}
+        '404': {description: Repayment request not found in the treasurer's group}
+        '409': {description: Request is not approved or loan is unavailable}
+        '422': {description: Invalid date or amount exceeds balance}
+  /api/repayment-requests:
+    get:
+      summary: List repayment requests for a group
+      description: Returns requests grouped by member, including pending, approved, rejected, and recorded statuses. Members see only their own requests and may omit group_id; administrators, auditors, chairpersons, and treasurers can see the group queue.
+      parameters:
+        - in: query
+          name: group_id
+          required: false
+          description: Required for admins and group officers; members may omit it to use their own group.
+          schema: {type: integer, minimum: 1, example: 1}
+      responses:
+        '200':
+          description: Repayment requests grouped by member
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: {type: boolean, example: true}
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        member_id: {type: integer, example: 2}
+                        member_name: {type: string, example: Aline Uwase}
+                        requests:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              request_id: {type: integer, example: 1}
+                              loan_id: {type: integer, example: 1}
+                              amount: {type: number, example: 10000}
+                              status: {type: string, enum: [pending, approved, rejected, recorded], example: pending}
+                              requested_by: {type: integer, example: 2}
+                              requested_at: {type: string, format: date-time}
+                              decision_by: {type: integer, nullable: true, example: null}
+                              decision_at: {type: string, format: date-time, nullable: true, example: null}
+                              decision_note: {type: string, nullable: true, example: null}
+                              recorded_by: {type: integer, nullable: true, example: null}
+                              recorded_at: {type: string, format: date-time, nullable: true, example: null}
+                              repayment_id: {type: integer, nullable: true, example: null}
+                  total: {type: integer, description: Number of borrowers returned, example: 1}
+              example:
+                success: true
+                data:
+                  - member_id: 2
+                    member_name: Aline Uwase
+                    requests:
+                      - request_id: 1
+                        loan_id: 1
+                        amount: 10000
+                        status: pending
+                        requested_by: 2
+                        requested_at: "2026-12-16T12:00:00Z"
+                        decision_by: null
+                        decision_at: null
+                        decision_note: null
+                        recorded_by: null
+                        recorded_at: null
+                        repayment_id: null
+                total: 1
+        '401': {description: Missing or invalid token}
+        '403': {description: Requested group is outside the user's access}
+        '404': {description: Group not found}
+        '422': {description: group_id is required or invalid}
+    post:
+      summary: Request loan repayment (member or treasurer)
+      description: Members may request repayment only for their own approved loan. Treasurers may submit a request for an active borrower in their group.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RepaymentRequestCreate'
+            example:
+              loan_id: 1
+              amount: 10000
+      responses:
+        '201': {description: Repayment request submitted for chairperson review}
+        '403': {description: Member or treasurer role required}
+        '404': {description: Approved loan not found for this group or member}
+        '422': {description: Invalid loan ID or amount exceeds available balance}
+  /api/repayment-requests/{id}/decision:
+    put:
+      summary: Approve or reject a repayment request (chairperson)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: {type: integer, minimum: 1}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RepaymentDecision'
+            example:
+              status: approved
+              decision_note: Reviewed at group meeting
+      responses:
+        '200': {description: Decision saved}
+        '403': {description: Chairperson role required}
+        '404': {description: Repayment request not found in the chairperson's group}
+        '409': {description: Request is no longer pending or loan is unavailable}
+        '422': {description: Invalid decision or approved amount exceeds available balance}
+  /api/fines:
+    get:
+      summary: List fines visible to the authenticated user
+      description: Members see only their own fines and may omit group_id. Administrators and group officers see the selected group's fines.
+      parameters:
+        - in: query
+          name: group_id
+          required: false
+          description: Required for administrators and group officers; members may omit it to use their own group.
+          schema: {type: integer, minimum: 1, example: 1}
+      responses:
+        '200':
+          description: Users who have fines, with their fine records
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data, total]
+                properties:
+                  success: {type: boolean, example: true}
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [member_id, member_name, fines]
+                      properties:
+                        member_id: {type: integer, example: 2}
+                        member_name: {type: string, example: Aline Uwase}
+                        fines:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              id: {type: integer, example: 4}
+                              reason: {type: string, example: Missed meeting}
+                              amount: {type: number, example: 1000}
+                              assigned_on: {type: string, format: date, example: "2026-12-16"}
+                              status: {type: string, enum: [unpaid, paid, waived], example: unpaid}
+                  total: {type: integer, description: Number of users returned, example: 1}
+              example:
+                success: true
+                data:
+                  - member_id: 2
+                    member_name: Aline Uwase
+                    fines:
+                      - id: 4
+                        reason: Missed meeting
+                        amount: 1000
+                        assigned_on: "2026-12-16"
+                        status: unpaid
+                total: 1
+        '401': {description: Missing or invalid token}
+        '403': {description: Requested group is outside the user's access}
+        '404': {description: Group not found}
+        '422': {description: group_id is required or invalid}
+    post:
+      summary: Assign fine
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FineCreate'
+            example:
+              member_id: 2
+              reason: Missed meeting
+              amount: 1000
+              assigned_on: "2026-12-16"
+      responses:
+        '201': {description: Fine assigned}
+  /api/fines/{id}:
+    put:
+      summary: Mark fine paid or waived
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: {type: integer}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FineUpdate'
+            example:
+              status: paid
+      responses:
+        '200': {description: Fine updated}
+  /api/reports/group-summary:
+    get:
+      summary: Get group financial summary
+      parameters:
+        - in: query
+          name: group_id
+          required: false
+          description: Required for administrators; other users are scoped to their own group.
+          schema: {type: integer, minimum: 1, example: 1}
+      responses:
+        '200': {description: Summary}
+
+  /api/members/{id}/approval:
+    put:
+      summary: Approve or suspend a member (admin or chairperson)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: {type: integer}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MemberApproval'
+            example:
+              status: active
+      responses:
+        '200': {description: Member status updated}
+        '403': {description: Forbidden}
