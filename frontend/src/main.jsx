@@ -44,6 +44,7 @@ function App() {
   const [authMode, setAuthMode] = useState('login');
   const [authGroups, setAuthGroups] = useState([]);
   const [authGroupsLoading, setAuthGroupsLoading] = useState(false);
+  const [authGroupsError, setAuthGroupsError] = useState(false);
   const [authMessage, setAuthMessage] = useState('');
   const [pageData, setPageData] = useState([]);
   const [summary, setSummary] = useState(null);
@@ -114,9 +115,10 @@ function App() {
     if (authMode !== 'register') return undefined;
     let active = true;
     setAuthGroupsLoading(true);
+    setAuthGroupsError(false);
     api('/api/public/groups')
       .then((result) => { if (active) setAuthGroups(result.data || []); })
-      .catch((loadError) => { if (active) setAuthMessage(loadError.message); })
+      .catch((loadError) => { if (active) { setAuthGroupsError(true); setAuthMessage(loadError.message); } })
       .finally(() => { if (active) setAuthGroupsLoading(false); });
     return () => { active = false; };
   }, [authMode, api]);
@@ -310,7 +312,7 @@ function App() {
     <div className="auth-art"><div className="auth-brand"><span className="brand-mark">c</span><span>circle<span className="brand-period">.</span></span></div><div className="auth-message"><span className="eyebrow">COMMUNITY FINANCE, MADE CLEAR</span><h1>Small steps.<br/><em>Shared progress.</em></h1><p>One calm place to keep your group’s savings, loans and decisions moving together.</p></div><div className="auth-foot"><span className="tiny-orbit"/> Built for the people who make a circle work.</div></div>
     <main className="auth-panel"><div className="auth-mobile-brand"><span className="brand-mark">c</span><span>circle<span className="brand-period">.</span></span></div><div className="auth-heading"><span className="eyebrow">YOUR GROUP, IN ONE PLACE</span><h2>{authMode === 'login' ? 'Welcome back' : 'Join your circle'}</h2><p>{authMode === 'login' ? 'Sign in to continue to your group workspace.' : 'Submit your details and a group officer will review your request.'}</p></div>
       <form className="form-stack" onSubmit={submitAuth}>{authMode === 'register' && <label className="field">Full name<input name="full_name" autoComplete="name" maxLength="120" required/></label>}<label className="field">Email address<input name="email" type="email" autoComplete="email" required/></label>{authMode === 'register' && <><label className="field">Savings group<select name="group_id" required disabled={authGroupsLoading || !authGroups.length}><option value="">{authGroupsLoading ? 'Loading groups…' : 'Select a group'}</option>{authGroups.map((group)=><option key={group.id} value={group.id}>{group.name} — {group.location}</option>)}</select></label><label className="field">Phone number <span className="optional">Optional</span><input name="phone" autoComplete="tel" maxLength="30"/></label></>}<label className="field">Password<input name="password" type="password" autoComplete={authMode === 'register' ? 'new-password' : 'current-password'} minLength="8" required/></label><button className="button button-primary button-wide" disabled={busy || (authMode === 'register' && (authGroupsLoading || !authGroups.length))}>{busy ? 'Please wait…' : authMode === 'register' ? 'Submit request →' : 'Sign in →'}</button></form>
-      {authMode === 'register' && !authGroupsLoading && !authGroups.length && <p className="form-message">No savings groups are available yet. Contact an administrator.</p>}
+      {authMode === 'register' && !authGroupsLoading && !authGroupsError && !authGroups.length && <p className="form-message">No savings groups are available yet. Contact an administrator.</p>}
       <p className="form-message" role="status">{authMessage}</p><div className="auth-switch">{authMode === 'login' ? 'New to Circle?' : 'Already approved?'} <button className="text-button" type="button" onClick={()=>{setAuthMode(authMode==='login'?'register':'login');setAuthMessage('');}}>{authMode === 'login' ? 'Request access' : 'Back to sign in'}</button></div>
       <button className="api-link" type="button" onClick={()=>openCreate('settings')}><span className={`status-dot ${connected?'status-good':apiBase?'status-warn':'status-muted'}`}/><span>{apiBase ? `API URL: ${apiBase.replace(/^https?:\/\//,'')}` : 'Configure API connection'}</span> →</button>
     </main>{modal && <Modal modal={modal} busy={busy} onClose={()=>setModal(null)} onSubmit={submitModal}/>}</div>;

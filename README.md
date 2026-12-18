@@ -42,7 +42,7 @@ npm run dev
 
 Open `http://localhost:5173`. `VITE_API_BASE_URL` defaults to `http://localhost:3000`; set `CORS_ALLOWED_ORIGINS=http://localhost:5173` in the API `.env`.
 
-The local API allows loopback browser origins during development. Production deployments must list the exact frontend origin in `CORS_ALLOWED_ORIGINS`.
+The local API allows loopback browser origins during development. The deployed Circle Vercel origin (`https://vsla-circle-frontend.vercel.app`) is included in the API allowlist; add any custom frontend domains to `CORS_ALLOWED_ORIGINS`.
 
 ## Sign-up and sign-in
 
@@ -79,10 +79,10 @@ If the MySQL host requires a custom certificate, set `MYSQL_SSL_CA_PATH` to that
 ## Deploy the API on Render
 
 1. Create a Web Service from this repository and select Docker. Leave the Docker build context and Dockerfile path as `.` and `./Dockerfile`.
-2. Set `DATABASE_URL` to the Neon connection string from `.env`, `JWT_SECRET` to a new random secret (32+ characters), and `CORS_ALLOWED_ORIGINS` to the Vercel frontend origin. Add secrets in Render's environment settings; do not commit `.env`. The container creates missing schema objects at startup.
+2. Set `DATABASE_URL` to the Neon connection string from `.env` and `JWT_SECRET` to a new random secret (32+ characters). Add any custom frontend domain to `CORS_ALLOWED_ORIGINS`. Add secrets in Render's environment settings; do not commit `.env`. The container creates missing schema objects at startup.
 4. After deployment, check `https://YOUR-API.onrender.com/api/health`.
 
-The API container does not serve the frontend. Deploy `frontend/` as a separate Vercel project: set its Root Directory to `frontend`, set `VITE_API_BASE_URL` to the Render API origin, and add that same Vercel origin to the API's `CORS_ALLOWED_ORIGINS` value. A frontend build uses `npm run build` and writes `frontend/dist`.
+The API container does not serve the frontend. Deploy `frontend/` as a separate Vercel project: set its Root Directory to `frontend` and set `VITE_API_BASE_URL` to the Render API origin. The default Circle Vercel origin is already allowed; add any custom Vercel domain to the API's `CORS_ALLOWED_ORIGINS` value. A frontend build uses `npm run build` and writes `frontend/dist`.
 
 The existing MySQL records have been copied to the configured Neon database: 3 groups, 21 users, 5 savings records, 3 loans, 2 fines, and 114 audit logs. The MySQL source remains unchanged.
 

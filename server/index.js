@@ -25,13 +25,16 @@ const prisma = new PrismaClient({ adapter: new PrismaPg(postgresConfig()) });
 
 app.disable('x-powered-by');
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
-const allowedOrigins = (process.env.CORS_ALLOWED_ORIGINS || '').split(',').map((value) => value.trim()).filter(Boolean);
+const allowedOrigins = new Set([
+  'https://vsla-circle-frontend.vercel.app',
+  ...(process.env.CORS_ALLOWED_ORIGINS || '').split(',').map((value) => value.trim()).filter(Boolean)
+]);
 app.use(cors({
   origin(origin, callback) {
     const isLocalDevelopmentOrigin = process.env.NODE_ENV !== 'production'
       && process.env.APP_ENV !== 'production'
       && /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/.test(origin || '');
-    if (!origin || allowedOrigins.includes('*') || allowedOrigins.includes(origin) || isLocalDevelopmentOrigin) return callback(null, true);
+    if (!origin || allowedOrigins.has('*') || allowedOrigins.has(origin) || isLocalDevelopmentOrigin) return callback(null, true);
     return callback(new ApiError(403, 'Origin is not allowed'));
   },
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
