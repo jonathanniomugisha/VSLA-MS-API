@@ -1,5 +1,5 @@
 export function postgresConfig() {
-  const connectionString = process.env.DATABASE_URL || undefined;
+  const connectionString = process.env.NEON_DATABASE_URL || process.env.DATABASE_URL || undefined;
   let ssl;
   if (process.env.PGSSL === 'true') {
     ssl = { rejectUnauthorized: process.env.PGSSL_REJECT_UNAUTHORIZED !== 'false' };

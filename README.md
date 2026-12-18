@@ -13,7 +13,7 @@ The API keeps the existing `/api/...` routes and response shapes. Authentication
 
 ## Run locally
 
-Install Node.js 20.19+ and configure `DATABASE_URL` in `.env` to the Neon PostgreSQL URL for this project. Keep the URL private and out of source control. In the project root:
+Install Node.js 20.19+ and configure `NEON_DATABASE_URL` or `DATABASE_URL` in `.env` to the Neon PostgreSQL URL for this project. `NEON_DATABASE_URL` takes precedence when a deployment platform manages `DATABASE_URL`. Keep the URL private and out of source control. In the project root:
 
 ```powershell
 if (!(Test-Path .env)) { Copy-Item .env.example .env }
@@ -79,7 +79,7 @@ If the MySQL host requires a custom certificate, set `MYSQL_SSL_CA_PATH` to that
 ## Deploy the API on Render
 
 1. Create a Web Service from this repository and select Docker. Leave the Docker build context and Dockerfile path as `.` and `./Dockerfile`.
-2. Set `DATABASE_URL` to the Neon connection string from `.env` and `JWT_SECRET` to a new random secret (32+ characters). Add any custom frontend domain to `CORS_ALLOWED_ORIGINS`. Add secrets in Render's environment settings; do not commit `.env`. The container creates missing schema objects at startup.
+2. Set `DATABASE_URL` (or `NEON_DATABASE_URL` if the platform manages `DATABASE_URL`) to the Neon connection string and `JWT_SECRET` to a new random secret (32+ characters). Add any custom frontend domain to `CORS_ALLOWED_ORIGINS`. Add secrets in Render's environment settings; do not commit `.env`. The container creates missing schema objects at startup.
 4. After deployment, check `https://YOUR-API.onrender.com/api/health`.
 
 The API container does not serve the frontend. Deploy `frontend/` as a separate Vercel project: set its Root Directory to `frontend` and set `VITE_API_BASE_URL` to the Render API origin. The default Circle Vercel origin is already allowed; add any custom Vercel domain to the API's `CORS_ALLOWED_ORIGINS` value. A frontend build uses `npm run build` and writes `frontend/dist`.
