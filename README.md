@@ -255,5 +255,19 @@ Deploy to a PHP hosting service that supports PHP 8+, MySQL and HTTPS:
 7. Test login and the protected group summary endpoint on the live base URL.
 8. Record the real deployed base URL in the final report. Do not claim deployment until it has been tested.
 
+### Render with Docker
+The repository includes a Dockerfile for Render's Docker web service. In Render, use the repository root as the service root directory and set the Dockerfile path to ./Dockerfile. Set the health check path to /api/health.
+
+Add these environment variables in the Render service settings; do not commit production secrets:
+
+- APP_ENV=production
+- APP_DEBUG=false
+- DB_HOST, DB_PORT, DB_NAME, DB_USER, and DB_PASS for a MySQL server reachable from Render
+- JWT_SECRET set to a long, random value
+- JWT_TTL=3600
+- CORS_ALLOWED_ORIGINS set to the exact frontend origin, such as the deployed Vercel URL
+
+Render's web service supplies PORT; the container configures Apache to listen on that port and serves the API from public/.
+
 ## Limitations to explain honestly
 This assessment starter implementation is suitable for a practical demonstration, but it needs further production hardening before real financial use: approval workflow for pending registrations, immutable financial ledger/reversal process, rate limiting, refresh-token/revocation strategy, automated tests, pagination, and stronger audit review. Never use it with real member money until these are implemented and independently tested.

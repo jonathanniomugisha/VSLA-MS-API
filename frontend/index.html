@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f6f2">
+  <meta name="description" content="Manage savings groups, member contributions, loans and repayments.">
+  <title>Circle — VSLA management</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./config.js"></script>
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <div id="authView" class="auth-screen">
+    <div class="auth-art">
+      <div class="auth-brand"><span class="brand-mark">c</span><span>circle<span class="brand-period">.</span></span></div>
+      <div class="auth-message">
+        <span class="eyebrow">COMMUNITY FINANCE, MADE CLEAR</span>
+        <h1>Small steps.<br><em>Shared progress.</em></h1>
+        <p>One calm place to keep your group’s savings, loans and decisions moving together.</p>
+      </div>
+      <div class="auth-foot"><span class="tiny-orbit"></span> Built for the people who make a circle work.</div>
+    </div>
+    <main class="auth-panel">
+      <div class="auth-mobile-brand"><span class="brand-mark">c</span><span>circle<span class="brand-period">.</span></span></div>
+      <div class="auth-heading">
+        <span class="eyebrow">YOUR GROUP, IN ONE PLACE</span>
+        <h2 id="authTitle">Welcome back</h2>
+        <p id="authDescription">Sign in to continue to your group workspace.</p>
+      </div>
+      <form id="authForm" class="form-stack">
+        <label id="nameField" class="field hidden">Full name<input name="full_name" autocomplete="name" maxlength="120"></label>
+        <label class="field">Email address<input name="email" type="email" autocomplete="email" required></label>
+        <label id="phoneField" class="field hidden">Phone number <span class="optional">Optional</span><input name="phone" autocomplete="tel" maxlength="30"></label>
+        <label class="field">Password<input name="password" type="password" autocomplete="current-password" minlength="8" required></label>
+        <button id="authSubmit" class="button button-primary button-wide" type="submit">Sign in <span aria-hidden="true">↗</span></button>
+      </form>
+      <p id="authMessage" class="form-message" role="status"></p>
+      <div class="auth-switch"><span id="authSwitchText">New to Circle?</span> <button id="authSwitch" class="text-button" type="button">Request access</button></div>
+      <button id="authSettings" class="api-link" type="button"><span class="status-dot status-muted"></span><span id="apiConnectionLabel">Configure API connection</span><span aria-hidden="true">↗</span></button>
+    </main>
+  </div>
+
+  <div id="appShell" class="app-shell hidden">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-top">
+        <a class="brand" href="#" aria-label="Circle home"><span class="brand-mark">c</span><span>circle<span class="brand-period">.</span></span></a>
+        <span class="product-tag">GROUP MANAGEMENT</span>
+      </div>
+      <div class="workspace-label">WORKSPACE</div>
+      <nav id="mainNav" class="main-nav" aria-label="Main navigation">
+        <button class="nav-item active" data-view="dashboard"><span class="nav-icon">◫</span>Overview</button>
+        <div class="nav-caption">GROUP OPERATIONS</div>
+        <button class="nav-item" data-view="members"><span class="nav-icon">♙</span>Members</button>
+        <button class="nav-item" data-view="savings"><span class="nav-icon">◒</span>Savings</button>
+        <button class="nav-item" data-view="loans"><span class="nav-icon">↗</span>Loans</button>
+        <button class="nav-item" data-view="repayment-requests"><span class="nav-icon">↻</span>Repayment requests</button>
+        <button class="nav-item" data-view="repayments"><span class="nav-icon">✓</span>Repayments</button>
+        <button class="nav-item" data-view="fines"><span class="nav-icon">⌁</span>Fines</button>
+        <button class="nav-item role-admin hidden" data-view="groups"><span class="nav-icon">◉</span>Groups</button>
+        <button class="nav-item role-admin hidden" data-view="audit"><span class="nav-icon">≋</span>Activity log</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="help-card"><span class="help-icon">✳</span><div><strong>Good groups grow together.</strong><p>Keep your records clear and your circle strong.</p></div></div>
+        <button id="profileButton" class="profile-button" type="button">
+          <span id="avatar" class="avatar">C</span><span class="profile-copy"><strong id="profileName">Member</strong><small id="profileRole">Group member</small></span><span class="profile-more">•••</span>
+        </button>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <button id="menuButton" class="icon-button menu-button" aria-label="Open menu" type="button">☰</button>
+        <div class="crumbs"><span>Circle</span><span class="crumb-sep">/</span><strong id="currentSection">Overview</strong></div>
+        <div class="top-actions">
+          <span id="topApiStatus" class="connection-status"><i class="status-dot status-muted"></i><span>API not connected</span></span>
+          <button id="settingsButton" class="icon-button settings-button" type="button" aria-label="API settings">⚙</button>
+          <button id="logoutButton" class="button button-light button-small" type="button">Sign out</button>
+        </div>
+      </header>
+      <section class="page-wrap">
+        <div class="page-heading">
+          <div><span id="pageEyebrow" class="eyebrow">GROUP SNAPSHOT</span><h1 id="pageTitle">Overview</h1><p id="pageSubtitle">A clear view of your group’s progress.</p></div>
+          <div id="headingActions" class="heading-actions"></div>
+        </div>
+        <div id="groupBar" class="group-bar hidden">
+          <div class="group-glyph">⌂</div>
+          <div class="group-details"><strong id="groupName">Your group</strong><span id="groupLocation">Group workspace</span></div>
+          <label id="groupSelectWrap" class="group-select-wrap hidden"><span>VIEWING</span><select id="groupSelect" aria-label="Select group"></select></label>
+          <span class="group-status"><i class="status-dot status-good"></i>Workspace active</span>
+        </div>
+        <div id="viewContent" aria-live="polite"></div>
+      </section>
+    </main>
+  </div>
+
+  <div id="modalRoot"></div>
+  <div id="toastRegion" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>
