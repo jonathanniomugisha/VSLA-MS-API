@@ -50,13 +50,15 @@ The script requires `APP_ENV=local`, creates two fictional groups and 12 role/st
 
 Interactive API documentation: `http://localhost/VSLA_MS_API/public/swagger.html`
 
+Assessment materials: `docs/requirements-analysis.md`, `docs/ERD.md`, `docs/data-dictionary.md`, `docs/assessment-verification.md`, and `docs/presentation-outline.md`.
+
 ## Authentication
 Send:
 `Authorization: Bearer YOUR_JWT_TOKEN`
 
 In Swagger, call `POST /api/login`, copy the returned `data.token`, then select **Authorize** and enter the token. Swagger does not retain authorization after a page reload, which prevents stale tokens from being reused. If a protected request returns `401`, log in again and authorize with the new token.
 
-Members can log in after their account is active. Public registration creates a pending account; an admin or chairperson must approve it before login. A member token is scoped to that member for profile and financial records: `GET /api/members?group_id=...` returns only their own profile, and `GET /api/savings`, `GET /api/loans`, `GET /api/repayments`, and `GET /api/fines` return only their own records. Members may omit `group_id` on these financial list requests.
+Members can log in after their account is active and assigned to a group. Public registration creates a pending account; an admin or chairperson must approve it, and an administrator must assign a group if registration omitted `group_id`. In Swagger, call `POST /api/login` with the member's email and password, copy `data.token`, then select **Authorize** and paste the token. The member can then submit their own loan application with `POST /api/loans`, request repayment for their own approved loan with `POST /api/repayment-requests`, and view only their own data with `GET /api/savings`, `GET /api/fines`, `GET /api/loans`, and `GET /api/repayment-requests`. They may omit `group_id` on these list requests; the API scopes results to the authenticated member and rejects attempts to select another group.
 
 ## API endpoints
 
@@ -69,8 +71,10 @@ Members can log in after their account is active. Public registration creates a 
 | GET, POST | /api/groups | Admin only; GET lists all groups |
 | GET, PUT, DELETE | /api/groups/{id} | Scoped / admin delete |
 | GET, POST | /api/members | Authenticated / admin, chairperson, secretary create |
-| GET, PUT, DELETE | /api/members/{id} | Group-scoped |
+| GET, PUT, DELETE | /api/members/{id} | Admin can manage any user; chairperson/secretary access is group-scoped |
 | PUT | /api/members/{id}/approval | Admin or chairperson approves/suspends |
+| PUT | /api/members/{id}/password | Admin resets any user's password |
+| PUT | /api/members/{id}/password | Admin resets password for any user/member |
 | GET | /api/savings | Members see own records; officers/admin see group records |
 | GET | /api/savings/members | Treasurer lists active members in their group for selection |
 | POST | /api/savings | Treasurer only records a member's contribution |
@@ -85,15 +89,9 @@ Members can log in after their account is active. Public registration creates a 
 | POST | /api/fines | Chairperson/secretary assigns |
 | PUT | /api/fines/{id} | Treasurer/admin marks paid or waived |
 | GET | /api/reports/group-summary | Group scoped |
-| GET, POST | /api/admin/users | Admin lists users or creates users with role, group and status |
-| GET, PUT | /api/admin/users/{id} | Admin reads a full profile and updates its editable fields |
 | GET | /api/admin/audit-logs | Admin reviews security and activity events |
 
-Admin-created users require passwords of at least 12 characters. User lists never include password hashes. Audit logs record login outcomes and account, group, savings, loan, repayment and fine changes; they are application-level audit records, not host or network intrusion monitoring.
-
-For user updates, an admin can first call `GET /api/admin/users/{id}` to retrieve the current profile, then send the full profile or only changed fields to `PUT /api/admin/users/{id}`. The editable fields are `full_name`, `email`, `phone`, `role`, `group_id`, and `status`; `created_at` is read-only. Phone values must be JSON strings so leading zeroes are preserved.
-
-The ID in the URL selects the user to update, including another user. For example, `PUT /api/admin/users/11` updates user 11 and returns that user's updated profile. The caller must have an admin token.
+Member profile endpoints do not return password hashes. Audit logs record login outcomes and account, group, savings, loan, repayment and fine changes; they are application-level audit records, not host or network intrusion monitoring.
 
 ## Example requests
 

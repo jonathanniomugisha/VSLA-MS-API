@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VSLA-MS REST API | ITLAD701 Practical Project Report</title>
+  <style>
+    :root { --navy:#17324d; --teal:#087e82; --ink:#253342; --muted:#5b6875; --line:#d7e0e7; --pale:#edf5f7; }
+    @page { size:A4; margin:17mm 18mm 19mm; }
+    * { box-sizing:border-box; }
+    body { margin:0 auto; max-width:210mm; color:var(--ink); font:10.5pt/1.48 Arial, Helvetica, sans-serif; }
+    h1,h2,h3 { color:var(--navy); line-height:1.2; page-break-after:avoid; }
+    h1 { font-size:22pt; margin:0 0 12pt; }
+    h2 { font-size:16pt; margin:23pt 0 8pt; border-bottom:2px solid var(--teal); padding-bottom:5pt; }
+    h3 { font-size:12pt; margin:15pt 0 5pt; }
+    p { margin:5pt 0 9pt; }
+    ul,ol { margin:5pt 0 10pt; padding-left:21pt; }
+    li { margin:3pt 0; }
+    a { color:var(--teal); text-decoration:none; }
+    .cover { min-height:255mm; display:flex; flex-direction:column; justify-content:space-between; page-break-after:always; padding:8mm 2mm; }
+    .institution { color:var(--navy); font-size:13pt; font-weight:bold; letter-spacing:.3pt; }
+    .module { color:var(--muted); margin-top:5pt; }
+    .title-block { margin-top:35mm; border-left:6px solid var(--teal); padding:5mm 0 5mm 8mm; }
+    .title-block h1 { font-size:30pt; margin:0 0 10pt; }
+    .subtitle { color:var(--muted); font-size:16pt; }
+    .cover-note { max-width:145mm; color:var(--muted); }
+    .cover-meta { width:100%; border-collapse:collapse; margin-top:12mm; }
+    .cover-meta th,.cover-meta td { border:1px solid var(--line); padding:9pt 11pt; text-align:left; }
+    .cover-meta th { width:34%; color:var(--navy); background:var(--pale); }
+    .blank { display:inline-block; min-width:65mm; border-bottom:1px solid #71808d; height:14pt; }
+    .eyebrow { color:var(--teal); font-weight:bold; text-transform:uppercase; letter-spacing:1.2pt; font-size:9pt; }
+    .callout { background:var(--pale); border-left:4px solid var(--teal); padding:10pt 12pt; margin:10pt 0 14pt; }
+    table { width:100%; border-collapse:collapse; margin:8pt 0 13pt; font-size:9.4pt; page-break-inside:auto; }
+    thead { display:table-header-group; }
+    tr { page-break-inside:avoid; }
+    th,td { border:1px solid var(--line); padding:6pt 7pt; text-align:left; vertical-align:top; }
+    th { background:var(--pale); color:var(--navy); font-weight:bold; }
+    code { color:#16395c; font:9pt Consolas, "Courier New", monospace; overflow-wrap:anywhere; }
+    pre { white-space:pre-wrap; background:#f3f6f8; border:1px solid var(--line); border-radius:3px; padding:9pt 11pt; margin:7pt 0 12pt; font:8.6pt/1.4 Consolas, "Courier New", monospace; page-break-inside:avoid; }
+    .small { color:var(--muted); font-size:9pt; }
+    .evidence { margin:12pt 0 16pt; break-inside:avoid; page-break-inside:avoid; }
+    .evidence img { display:block; width:100%; height:auto; border:1px solid var(--line); }
+    .evidence figcaption { margin-top:5pt; color:var(--muted); font-size:8.5pt; line-height:1.35; }
+    .task { page-break-before:always; }
+    .task1 { page-break-before:auto; }
+    .status { color:var(--teal); font-weight:bold; }
+    .end-note { border-top:1px solid var(--line); margin-top:18pt; padding-top:8pt; color:var(--muted); font-size:9pt; }
+    @media screen { body { padding:18mm; box-shadow:0 0 18px #c8d1d8; margin:18px auto; } .cover { min-height:240mm; } }
+    @media print { body { max-width:none; } .task1 { page-break-before:auto; } a { color:inherit; } }
+  </style>
+</head>
+<body>
+  <section class="cover">
+    <div>
+      <div class="institution">Rwanda Polytechnic · Kigali College</div>
+      <div class="module">API Development | ITLAD701 | Practical Project Assessment</div>
+      <div class="title-block">
+        <div class="eyebrow">Project submission report</div>
+        <h1>VSLA-MS REST API</h1>
+        <div class="subtitle">Design, implementation, security, and local operation</div>
+      </div>
+      <p class="cover-note">A practical project report describing the Village Savings and Loan Association management API, the evidence available in the project, and the demonstration steps for assessment.</p>
+      <table class="cover-meta">
+        <tbody>
+          <tr><th>Student name</th><td><span class="blank"></span></td></tr>
+          <tr><th>Student ID</th><td><span class="blank"></span></td></tr>
+          <tr><th>Assessment</th><td>Practical Project · Maximum 50 marks</td></tr>
+          <tr><th>Submission date</th><td>17 December 2026</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small">Prepared from the supplied assessment brief and the implementation and documentation in this project workspace.</p>
+  </section>
+
+  <main>
+    <h1>Executive summary</h1>
+    <p>VSLA-MS is a PHP and MySQL REST API for managing group membership and routine savings-group records. Administrators and group officers use it to manage members, groups, savings, loan applications and decisions, repayment requests and records, fines, and group summaries. Active members can sign in, apply for loans, request repayments, and view their own savings, loan, repayment, and fine records.</p>
+    <p>The API uses a relational database, bearer-token authentication, role and group checks, prepared SQL statements, request validation, JSON responses, and an OpenAPI specification displayed in Swagger UI. Local operation under XAMPP is documented. A public HTTPS production deployment has not been configured, so this report does not claim a public deployment.</p>
+    <div class="callout"><strong>Assessment numbering:</strong> The supplied brief assigns marks to Tasks 1–5, 7, and 8 for a total of 50. It contains no Task 6; the numbering below follows the brief.</div>
+
+    <h2>Assessment coverage</h2>
+    <table>
+      <thead><tr><th>Task</th><th>Assessment evidence and status</th><th>Marks</th></tr></thead>
+      <tbody>
+        <tr><td>1 · Problem and requirements</td><td>Problem statement, objectives, intended users, and functional requirements are documented.</td><td>4</td></tr>
+        <tr><td>2 · Database design</td><td>Eight related operational MySQL tables, keys, constraints, indexes, and PDO configuration are implemented.</td><td>7</td></tr>
+        <tr><td>3 · API design and development</td><td>REST routes, CRUD operations, validation, JSON responses, status codes, and modular PHP structure are implemented.</td><td>12</td></tr>
+        <tr><td>4 · Security</td><td>Password hashing, signed expiring JWTs, role and group authorization, prepared statements, and environment configuration are implemented.</td><td>7</td></tr>
+        <tr><td>5 · Documentation</td><td>OpenAPI 3 documentation and an interactive Swagger UI describe the published operations and schemas.</td><td>5</td></tr>
+        <tr><td>7 · Deployment</td><td>Local XAMPP operation is documented. Public production deployment remains outstanding.</td><td>5</td></tr>
+        <tr><td>8 · Presentation and demonstration</td><td>A demonstration sequence and technical question notes are provided; the presenter must deliver the demonstration.</td><td>10</td></tr>
+        <tr><th colspan="2">Total</th><th>50</th></tr>
+      </tbody>
+    </table>
+
+    <section class="task task1">
+      <h2>Task 1 · Problem identification and requirements analysis</h2>
+      <h3>Problem and proposed solution</h3>
+      <p>Village Savings and Loan Associations manage member details and recurring financial activities. When records are kept in separate paper books or spreadsheets, finding current information and tracing changes can take time. Members also need controlled access to their personal financial records. VSLA-MS provides a central JSON API for group and financial records, with permissions that limit access by role, group, and member.</p>
+      <h3>Objectives</h3>
+      <ul>
+        <li>Make authorized group and member records easier to retrieve and maintain.</li>
+        <li>Support consistent recording and review of savings, loans, repayments, and fines.</li>
+        <li>Protect member information through authentication and role and group restrictions.</li>
+        <li>Keep an application audit trail for important actions.</li>
+      </ul>
+      <h3>Users and responsibilities</h3>
+      <table>
+        <thead><tr><th>Role</th><th>Example responsibilities</th></tr></thead>
+        <tbody>
+          <tr><td>Administrator</td><td>Manage groups and all user accounts, reset passwords, review audit logs, and view group reports.</td></tr>
+          <tr><td>Chairperson</td><td>Approve members and decide loan and repayment requests within the group.</td></tr>
+          <tr><td>Treasurer</td><td>Record savings, record approved repayments, and update fine status.</td></tr>
+          <tr><td>Secretary</td><td>Maintain member records and assign fines within the group.</td></tr>
+          <tr><td>Auditor</td><td>Review authorized group financial and repayment information.</td></tr>
+          <tr><td>Member</td><td>Register, sign in after activation, apply for a loan, request repayment, and view personal records.</td></tr>
+        </tbody>
+      </table>
+      <p>Functional requirements include account registration and login; group and member management; savings recording; loan submission and decisions; repayment request review and recording; fine management; group summaries; audit-log review; and validation of input and access permissions.</p>
+    </section>
+
+    <section class="task">
+      <h2>Task 2 · Database design and implementation</h2>
+      <p>The operational database is MySQL using InnoDB. <code>database/schema.sql</code> defines eight related tables, exceeding the brief's minimum of three:</p>
+      <table>
+        <thead><tr><th>Table</th><th>Purpose and key relationships</th></tr></thead>
+        <tbody>
+          <tr><td><code>users</code></td><td>Accounts, role, status, and optional group assignment.</td></tr>
+          <tr><td><code>vsla_groups</code></td><td>Group records and creator reference; related to users and group financial records.</td></tr>
+          <tr><td><code>savings</code></td><td>Member contribution records, linked to a user and group.</td></tr>
+          <tr><td><code>loans</code></td><td>Member loan applications and decisions, linked to a user and group.</td></tr>
+          <tr><td><code>repayment_requests</code></td><td>Proposed repayments linked to a loan, member, and group.</td></tr>
+          <tr><td><code>repayments</code></td><td>Recorded repayments linked to a loan, member, and (when applicable) repayment request.</td></tr>
+          <tr><td><code>fines</code></td><td>Member fine records linked to a user and group.</td></tr>
+          <tr><td><code>audit_logs</code></td><td>Important application actions and the user who performed each action.</td></tr>
+        </tbody>
+      </table>
+      <p>Groups scope users, savings, loans, repayment requests, and fines. Users are referenced as members, recorders, approvers, or audit actors. Loans connect to repayment requests and repayments. A user's group assignment is nullable in the current implementation.</p>
+      <p>Tables use primary and foreign keys. Email addresses and group names are unique. Positive-amount checks protect financial amount fields, and indexes support common member, status, and date lookups. The field definitions are in <code>docs/data-dictionary.md</code>.</p>
+      <p><code>docs/ERD.md</code> also describes a normalized extension for memberships, role assignments, and a ledger. That migration is staged; it is not the schema used by the current API write paths. The relationships above describe the operational schema used for this report.</p>
+      <figure class="evidence"><img src="assessment-submission_files/evidence/evidence-17-database-relationships.png" alt="phpMyAdmin diagram of the VSLA operational database tables and relationships"><figcaption><strong>Figure 1.</strong> Operational MySQL tables and their relationships in phpMyAdmin.</figcaption></figure>
+      <p>The API connects through PDO in <code>app/Core/Database.php</code>. Database host, port, name, and credentials come from environment variables. The connection uses exception mode, UTF-8, and native prepared statements.</p>
+    </section>
+
+    <section class="task">
+      <h2>Task 3 · API design and development</h2>
+      <h3>Technology and structure</h3>
+      <p>The backend uses PHP 8+, PDO, MySQL, and Composer. A small custom router and controller structure separates route definitions, resource logic, and shared infrastructure. Routes are registered in <code>app/bootstrap.php</code>; resource logic is in <code>app/Controllers/ApiController.php</code>; request, response, database, authentication, and routing helpers are in <code>app/Core/</code>.</p>
+      <h3>API resources</h3>
+      <table>
+        <thead><tr><th>Resource</th><th>Documented operations</th><th>Access summary</th></tr></thead>
+        <tbody>
+          <tr><td>Health and authentication</td><td><code>GET /api/health</code>; <code>POST /api/register</code>; <code>POST /api/login</code></td><td>Health, registration, and login are public. Registration creates a pending member account.</td></tr>
+          <tr><td>Groups</td><td><code>GET, POST /api/groups</code>; <code>GET, PUT, DELETE /api/groups/{id}</code></td><td>Administrative and group-scoped officer access follows role rules.</td></tr>
+          <tr><td>Members</td><td><code>GET, POST /api/members</code>; <code>GET, PUT, DELETE /api/members/{id}</code>; approval and password routes</td><td>Administrators can manage any user, including officers. Authorized officers have group-scoped access. Password reset is admin-only.</td></tr>
+          <tr><td>Savings</td><td><code>GET /api/savings</code>; <code>GET /api/savings/members</code>; <code>POST /api/savings</code></td><td>Members see their own records; treasurers record contributions for their group.</td></tr>
+          <tr><td>Loans</td><td><code>GET, POST /api/loans</code>; <code>GET /api/loans/{id}</code>; decision and delete routes</td><td>Members apply for and view their own loans; authorized officers review group applications.</td></tr>
+          <tr><td>Repayments</td><td>Repayment-request create/list and decision routes; repayment list and create routes</td><td>Members request repayments on their own approved loans; chairpersons decide requests; treasurers record approved requests.</td></tr>
+          <tr><td>Fines, reports, audit</td><td>Fine list/create/update; group summary; admin audit-log list</td><td>Members see their own fines; authorized officers manage group records; audit review is admin-only.</td></tr>
+        </tbody>
+      </table>
+      <h3>Member profile updates</h3>
+      <p><code>PUT /api/members/{id}</code> accepts profile fields including <code>full_name</code>, <code>email</code>, <code>phone</code>, <code>role</code>, and <code>status</code>. Administrators may also change <code>group_id</code>. A request can contain only the field being changed; other saved values remain unchanged.</p>
+      <pre>PUT /api/members/2
+Authorization: Bearer &lt;admin-token&gt;
+Content-Type: application/json
+
+{ "email": "aline.new@example.com" }</pre>
+      <p class="small">The following member-management captures show successful operations. Authentication tokens and personal details have been redacted in the report copies.</p>
+      <figure class="evidence"><img src="assessment-submission_files/evidence/evidence-07-member-list.png" alt="Successful Swagger response listing members"><figcaption><strong>Figure 2.</strong> Member list returned by the API; member records and the bearer token are redacted.</figcaption></figure>
+      <figure class="evidence"><img src="assessment-submission_files/evidence/evidence-04-member-create.png" alt="Successful Swagger member creation response"><figcaption><strong>Figure 3.</strong> Member creation completed with HTTP 201.</figcaption></figure>
+      <figure class="evidence"><img src="assessment-submission_files/evidence/evidence-05-member-update.png" alt="Successful Swagger member update response"><figcaption><strong>Figure 4.</strong> Member profile update completed with HTTP 200.</figcaption></figure>
+      <figure class="evidence"><img src="assessment-submission_files/evidence/evidence-06-member-delete.png" alt="Successful Swagger member deletion response"><figcaption><strong>Figure 5.</strong> Member deletion completed with HTTP 200.</figcaption></figure>
+      <p>Responses use JSON with a success indicator and data or an error message. Common status codes include 200 for a successful read or update, 201 for creation, 400 for malformed JSON, 401 for missing or invalid authentication, 403 for denied access, 404 for a missing resource, 405 for an unsupported method, 409 for a conflict, and 422 for validation errors.</p>
+    </section>
+
+    <section class="task">
+      <h2>Task 4 · Security implementation</h2>
+      <table>
+        <thead><tr><th>Control</th><th>Implementation</th></tr></thead>
+        <tbody>
+          <tr><td>Authentication</td><td>Passwords use PHP <code>password_hash()</code> and <code>password_verify()</code>. Login issues an expiring JWT signed with HMAC-SHA256. Protected requests use an Authorization Bearer token.</td></tr>
+          <tr><td>Authorization</td><td>Role checks restrict administrative and officer actions. Member financial lists are scoped to the authenticated user; officer operations are scoped to the user's group.</td></tr>
+          <tr><td>SQL injection protection</td><td>PDO prepared statements with emulated prepares disabled bind supplied values.</td></tr>
+          <tr><td>Validation and errors</td><td>Fields, allowed values, lengths, identifiers, and amounts are checked. Errors return JSON with suitable HTTP status codes.</td></tr>
+          <tr><td>Configuration</td><td>Database credentials, JWT secret, application mode, and CORS allowlist are configured through environment variables. The local JWT secret must be private and replace the example placeholder.</td></tr>
+          <tr><td>Additional protections</td><td>CORS is disabled unless an exact allowed origin is configured. Responses include security headers. Important application actions are written to <code>audit_logs</code>.</td></tr>
+        </tbody>
+      </table>
+      <div class="callout">These controls support a classroom demonstration; they are not an independent penetration test. Before real financial use, the service needs production controls such as HTTPS, rate limiting, secret rotation, backup and restore checks, and broader automated authorization and financial-flow testing.</div>
+      <p class="small">The login response examples below retain the HTTP result while hiding passwords, bearer tokens, and user details.</p>
+      <figure class="evidence"><img src="assessment-submission_files/evidence/evidence-03-admin-login.png" alt="Successful administrator login response with credentials and token redacted"><figcaption><strong>Figure 6.</strong> Administrator login returned HTTP 200; sensitive credentials and token are redacted.</figcaption></figure>
+      <figure class="evidence"><img src="assessment-submission_files/evidence/evidence-08-member-login.png" alt="Successful member login response with credentials and token redacted"><figcaption><strong>Figure 7.</strong> Active member login returned HTTP 200; credentials and token are redacted.</figcaption></figure>
+      <figure class="evidence"><img src="assessment-submission_files/evidence/evidence-09-member-login-repeat.png" alt="Second successful member login response with credentials and token redacted"><figcaption><strong>Figure 8.</strong> A second member-login capture confirms the same successful token response format.</figcaption></figure>
+      <figure class="evidence"><img src="assessment-submission_files/evidence/evidence-13-member-authorization-denied.png" alt="Member loan decision request denied with HTTP 403"><figcaption><strong>Figure 9.</strong> A member's attempt to decide a loan is denied with HTTP 403, demonstrating role-based authorization.</figcaption></figure>
+    </section>
+
+    <section class="task">
+      <h2>Task 5 · API documentation and verification</h2>
+      <p>The OpenAPI 3 specification is <code>docs/openapi.yaml</code>. Swagger UI loads it from <code>public/swagger.html</code> and provides an interactive endpoint catalogue with request schemas and bearer-token authorization.</p>
+      <div class="callout"><strong>Local Swagger:</strong> <code>http://localhost/VSLA_MS_API/public/swagger.html</code><br><strong>API base:</strong> <code>http://localhost/VSLA_MS_API/public</code><br><strong>Health check:</strong> <code>GET /api/health</code></div>
+      <p class="small">Swagger screenshots show the interactive local API catalogue. Request tokens and private response records are redacted where present.</p>
+      <figure class="evidence"><img src="assessment-submission_files/evidence/evidence-01-swagger-overview.png" alt="Swagger UI overview for the VSLA-MS REST API"><figcaption><strong>Figure 10.</strong> Swagger UI overview and the published API operations.</figcaption></figure>
+      <figure class="evidence"><img src="assessment-submission_files/evidence/evidence-02-swagger-endpoints.png" alt="Swagger UI loan, repayment, fine, reporting, and member endpoints"><figcaption><strong>Figure 11.</strong> Swagger UI lists loan, repayment, fine, report, and member operations.</figcaption></figure>
+      <p>For protected operations, call <code>POST /api/login</code> with an active demonstration account, then enter the returned token in Swagger's Authorize control. Do not place a real password or bearer token in a submitted report.</p>
+      <h3>Recorded local checks</h3>
+      <p><code>docs/assessment-verification.md</code> records these local smoke checks dated 17 December 2026. They are not a full automated regression suite.</p>
+      <table>
+        <thead><tr><th>Check</th><th>Recorded result</th></tr></thead>
+        <tbody>
+          <tr><td><code>GET /api/health</code></td><td>200; API, database, and required schema reported ready.</td></tr>
+          <tr><td>Malformed JSON sent to login</td><td>400; invalid input rejected.</td></tr>
+          <tr><td>Unsupported method sent to health route</td><td>405; method rejected.</td></tr>
+          <tr><td>Authenticated member-list request</td><td>200; protected route returned successfully.</td></tr>
+          <tr><td>PHP syntax checks for application, seed, and public PHP files</td><td>Passed, as recorded in the verification report.</td></tr>
+        </tbody>
+      </table>
+      <figure class="evidence"><img src="assessment-submission_files/evidence/evidence-16-invalid-id-validation.png" alt="Swagger UI shows a validation message for a non-integer path ID"><figcaption><strong>Figure 12.</strong> Swagger identifies a non-integer path ID before sending the request.</figcaption></figure>
+      <p class="small">Role-by-role authorization, cross-group isolation, financial calculations, and production load and security behavior have not been covered by a full automated test suite.</p>
+    </section>
+
+    <section class="task">
+      <h2>Task 7 · Deployment and operation</h2>
+      <p>The current deployment runs locally under XAMPP with Apache, PHP, and MySQL. The health endpoint has been recorded as ready on this host. The localhost Swagger URL is available on the configured computer; it is not automatically reachable by a remote assessor.</p>
+      <ol>
+        <li>Start Apache and MySQL in XAMPP.</li>
+        <li>Import <code>database/schema.sql</code> into MySQL and install PHP dependencies with <code>composer install</code>.</li>
+        <li>Copy <code>.env.example</code> to <code>.env</code>, set the database credentials, replace the placeholder JWT secret with a private value of at least 32 characters, and keep <code>APP_DEBUG=false</code>.</li>
+        <li>Open <code>http://localhost/VSLA_MS_API/public/api/health</code> and confirm the API reports database and schema readiness.</li>
+        <li>Open <code>http://localhost/VSLA_MS_API/public/swagger.html</code>, sign in with an active demonstration account, and authorize Swagger with the returned bearer token.</li>
+      </ol>
+      <div class="callout"><strong>Deployment status:</strong> Local operation is documented. No public production host, HTTPS URL, or production database is configured in this workspace. Provision and verify a public deployment before reporting it as production deployment evidence.</div>
+    </section>
+
+    <section class="task">
+      <h2>Task 8 · Presentation and demonstration</h2>
+      <p>The following sequence is designed for a 7–10 minute presentation. Use fictional demonstration records and do not project passwords or bearer tokens.</p>
+      <ol>
+        <li>Explain the record-keeping problem and introduce the intended users.</li>
+        <li>Show the operational database relationships and explain the user, group, savings, loan, repayment, fine, and audit tables.</li>
+        <li>Open Swagger and call the health endpoint to show local API and database availability.</li>
+        <li>Sign in with an active demonstration account and authorize Swagger. Demonstrate a role-appropriate member or group operation.</li>
+        <li>Show a member flow: loan application, chairperson decision, repayment request, and treasurer recording; or demonstrate member access to savings and fines.</li>
+        <li>Explain password hashing, signed expiring tokens, role checks, group scoping, prepared statements, validation, and environment configuration.</li>
+        <li>Close by stating that the system runs locally and that production hosting and broader regression and security testing remain future work.</li>
+      </ol>
+      <p class="small">These execution captures document the loan and savings flows. Bearer tokens, member identities, financial values, and record details are redacted in the report copies.</p>
+      <figure class="evidence"><img src="assessment-submission_files/evidence/evidence-10-loan-application.png" alt="Loan application created successfully in Swagger"><figcaption><strong>Figure 13.</strong> Loan application submitted and accepted for review with HTTP 201.</figcaption></figure>
+      <figure class="evidence"><img src="assessment-submission_files/evidence/evidence-14-filtered-loan-list.png" alt="Filtered loan list returned with HTTP 200"><figcaption><strong>Figure 14.</strong> Filtered loan listing returned with HTTP 200; query parameters and loan details are redacted.</figcaption></figure>
+      <figure class="evidence"><img src="assessment-submission_files/evidence/evidence-15-loan-approval.png" alt="Loan decision endpoint accepted an approval"><figcaption><strong>Figure 15.</strong> Loan decision endpoint accepted an approval and returned HTTP 200.</figcaption></figure>
+      <figure class="evidence"><img src="assessment-submission_files/evidence/evidence-11-savings-create.png" alt="Savings contribution recorded successfully in Swagger"><figcaption><strong>Figure 16.</strong> A savings contribution was recorded with HTTP 201.</figcaption></figure>
+      <figure class="evidence"><img src="assessment-submission_files/evidence/evidence-12-member-savings-view.png" alt="Member savings list returned successfully with member data redacted"><figcaption><strong>Figure 17.</strong> The savings endpoint returned HTTP 200; member and savings records are redacted.</figcaption></figure>
+      <h3>Questions to prepare for</h3>
+      <table>
+        <thead><tr><th>Question</th><th>Concise answer</th></tr></thead>
+        <tbody>
+          <tr><td>Why use a REST API?</td><td>It gives web and mobile clients a consistent JSON interface and separates client screens from backend data and rules.</td></tr>
+          <tr><td>How are group records isolated?</td><td>The server checks the authenticated user's role and group when protected records are read or changed.</td></tr>
+          <tr><td>How is SQL injection reduced?</td><td>PDO prepared statements bind supplied values instead of concatenating them into SQL.</td></tr>
+          <tr><td>Is this publicly deployed?</td><td>No. It runs on the local XAMPP host. Public hosting and HTTPS still need to be configured and verified.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="task">
+      <h2>Project evidence and conclusion</h2>
+      <p>The project includes <code>database/schema.sql</code> for the operational schema; <code>docs/data-dictionary.md</code> for field definitions; <code>docs/ERD.md</code> for the staged normalized extension; <code>docs/openapi.yaml</code> and <code>public/swagger.html</code> for API documentation; <code>docs/requirements-analysis.md</code> for requirements and known gaps; <code>docs/assessment-verification.md</code> for recorded local checks; and <code>docs/presentation-outline.md</code> for presentation notes.</p>
+      <p>VSLA-MS demonstrates the principal API development outcomes in the supplied brief: a relational data model, REST operations, authentication and access control, structured errors, and interactive API documentation. The local XAMPP deployment can be demonstrated through Swagger. Public production deployment and comprehensive regression and security testing remain explicitly outstanding.</p>
+      <p class="end-note">Assessment numbering follows the supplied brief: Tasks 1–5, 7, and 8. No Task 6 is included in that document.</p>
+    </section>
+  </main>
+</body>
+</html>

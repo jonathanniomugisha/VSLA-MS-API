@@ -49,10 +49,6 @@ try {
     $router->post('/api/register', fn() => $api->register());
     $router->post('/api/login', fn() => $api->login());
     $router->get('/api/me', fn() => $api->me());
-    $router->get('/api/admin/users', fn() => $api->adminUsers());
-    $router->get('/api/admin/users/{id}', fn($p) => $api->showAdminUser((int)$p['id']));
-    $router->post('/api/admin/users', fn() => $api->createAdminUser());
-    $router->put('/api/admin/users/{id}', fn($p) => $api->updateAdminUser((int)$p['id']));
     $router->get('/api/admin/audit-logs', fn() => $api->auditLogs());
 
     $router->get('/api/groups', fn() => $api->groups());
@@ -63,6 +59,7 @@ try {
 
     $router->get('/api/members', fn() => $api->members());
     $router->post('/api/members', fn() => $api->createMember());
+    $router->put('/api/members/{id}/password', fn($p) => $api->resetUserPassword((int)$p['id']));
     $router->get('/api/members/{id}', fn($p) => $api->showMember((int)$p['id']));
     $router->put('/api/members/{id}', fn($p) => $api->updateMember((int)$p['id']));
     $router->delete('/api/members/{id}', fn($p) => $api->deleteMember((int)$p['id']));

@@ -62,32 +62,44 @@ components:
         share_value: {type: number, minimum: 0, example: 1000}
     GroupUpdate:
       type: object
+      description: Provide one or more editable group fields. The group ID is supplied as the path parameter; id, created_by, and created_at are managed by the API.
+      additionalProperties: false
       properties:
         name: {type: string, maxLength: 120, example: Icyizere Savings Group}
         location: {type: string, maxLength: 180, example: Gasabo, Kigali}
         meeting_day: {type: string, nullable: true, example: Saturday}
         share_value: {type: number, minimum: 0, example: 1000}
-    AdminUserCreate:
-      type: object
-      required: [full_name, email, password, role]
-      properties:
-        full_name: {type: string, example: Aline Uwase}
-        email: {type: string, format: email, example: aline@example.com}
-        password: {type: string, format: password, minLength: 12, example: ExamplePass123!}
-        phone: {type: string, nullable: true, example: "0780000000"}
-        role: {type: string, enum: [admin, chairperson, treasurer, secretary, auditor, member], example: member}
-        group_id: {type: integer, nullable: true, example: 1}
-        status: {type: string, enum: [active, pending, suspended], default: active, example: active}
-    AdminUserUpdate:
+    GroupRecordResponse:
       type: object
       properties:
-        full_name: {type: string, example: Aline Uwase}
-        email: {type: string, format: email, example: aline@example.com}
-        phone: {type: string, nullable: true, example: "0780000000"}
-        role: {type: string, enum: [admin, chairperson, treasurer, secretary, auditor, member], example: treasurer}
-        group_id: {type: integer, example: 1}
-        status: {type: string, enum: [active, pending, suspended], example: active}
-        created_at: {type: string, format: date-time, readOnly: true, example: "2026-12-16 15:25:24"}
+        success: {type: boolean, example: true}
+        data:
+          type: object
+          properties:
+            id: {type: integer, format: int64, readOnly: true, example: 1}
+            name: {type: string, maxLength: 120, example: Icyizere Savings Group}
+            location: {type: string, maxLength: 180, example: Gasabo, Kigali}
+            meeting_day: {type: string, nullable: true, example: Saturday}
+            share_value: {type: number, example: 1000}
+            created_by: {type: integer, format: int64, readOnly: true, example: 2}
+            created_at: {type: string, readOnly: true, example: '2026-12-16 15:25:24'}
+    LoginResponse:
+      type: object
+      properties:
+        success: {type: boolean, example: true}
+        data:
+          type: object
+          properties:
+            token: {type: string, description: JWT to paste into Swagger's Authorize dialog}
+            token_type: {type: string, example: Bearer}
+            expires_in: {type: integer, description: Token lifetime in seconds, example: 3600}
+            user:
+              type: object
+              properties:
+                id: {type: integer, example: 12}
+                full_name: {type: string, example: Aline Uwase}
+                role: {type: string, example: member}
+                group_id: {type: integer, nullable: true, example: 1}
     MemberCreate:
       type: object
       required: [full_name, email, password, group_id]
@@ -99,11 +111,34 @@ components:
         group_id: {type: integer, minimum: 1, example: 1}
     MemberUpdate:
       type: object
+      description: Provide one or more editable fields. The ID is supplied in the path. Administrators may also change group_id.
+      additionalProperties: false
       properties:
         full_name: {type: string, example: Aline Uwase}
+        email: {type: string, format: email, maxLength: 190, example: aline@example.com}
         phone: {type: string, nullable: true, example: "0780000000"}
         status: {type: string, enum: [active, pending, suspended], example: active}
-        role: {type: string, enum: [member, treasurer, secretary, auditor, chairperson], example: member}
+        role: {type: string, enum: [admin, chairperson, treasurer, secretary, auditor, member], example: member}
+        group_id: {type: integer, nullable: true, minimum: 1, description: Admin only; required when assigning a non-admin role to an account without a group., example: 1}
+    MemberProfileResponse:
+      type: object
+      properties:
+        success: {type: boolean, example: true}
+        data:
+          type: object
+          properties:
+            id: {type: integer, example: 2}
+            full_name: {type: string, example: Aline Uwase}
+            email: {type: string, format: email, example: aline@example.com}
+            phone: {type: string, nullable: true, example: "0780000000"}
+            role: {type: string, enum: [admin, chairperson, treasurer, secretary, auditor, member], example: member}
+            group_id: {type: integer, nullable: true, example: 1}
+            status: {type: string, enum: [active, pending, suspended], example: active}
+    MemberPasswordReset:
+      type: object
+      required: [password]
+      properties:
+        password: {type: string, format: password, minLength: 12, maxLength: 72, example: TemporaryResetPass2026!}
     MemberApproval:
       type: object
       required: [status]
@@ -209,6 +244,7 @@ paths:
     post:
       security: []
       summary: Authenticate and receive JWT
+      description: Members can sign in with their registered email and password after the account is active and assigned to a group. Self-registrations remain pending until approved. Copy the returned token into Swagger's Authorize dialog to use member endpoints.
       requestBody:
         required: true
         content:
@@ -217,109 +253,17 @@ paths:
               type: object
               required: [email, password]
               properties:
-                email: {type: string, format: email, example: admin@example.com}
-                password: {type: string, format: password, example: ChangeThisPassword!}
-      responses:
-        '200': {description: Login successful}
-        '401': {description: Invalid credentials}
-        '403': {description: Account is pending approval or suspended}
-  /api/me:
-    get:
-      summary: Get authenticated user
-      responses:
-        '200': {description: User profile}
-        '401': {description: Missing or invalid token}
-  /api/admin/users:
-    get:
-      summary: List all users (admin only)
-      parameters:
-        - $ref: '#/components/parameters/Page'
-        - $ref: '#/components/parameters/PerPage'
-        - $ref: '#/components/parameters/Search'
-        - $ref: '#/components/parameters/GroupId'
-        - in: query
-          name: role
-          schema: {type: string, enum: [admin, chairperson, treasurer, secretary, auditor, member]}
-        - in: query
-          name: status
-          schema: {type: string, enum: [active, pending, suspended]}
-      responses:
-        '200': {description: Users without password hashes}
-        '401': {description: Missing or invalid token}
-        '403': {description: Admin role required}
-    post:
-      summary: Create a user and assign role, group, and status (admin only)
-      description: Non-admin roles require a valid group_id. Passwords must be at least 12 characters.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AdminUserCreate'
-            example:
-              full_name: Aline Uwase
-              email: aline@example.com
-              password: ExamplePass123!
-              role: member
-              group_id: 1
-              status: active
-      responses:
-        '201': {description: User created}
-        '403': {description: Admin role required}
-        '409': {description: Email already exists}
-        '422': {description: Invalid user data}
-  /api/admin/users/{id}:
-    parameters:
-      - in: path
-        name: id
-        required: true
-        schema: {type: integer}
-    get:
-      summary: Get one user's editable profile (admin only)
-      description: Returns the current profile fields without a password hash. Use these values in the PUT body; created_at is read-only.
-      responses:
-        '200': {description: User profile}
-        '401': {description: Missing or invalid token}
-        '403': {description: Admin role required}
-        '404': {description: User not found}
-    put:
-      summary: Update a user's profile (admin only)
-      description: Accepts a full profile or only changed fields. Email must be unique. created_at is read-only. Prevents disabling/demoting the current or last active administrator.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AdminUserUpdate'
-            example:
-              full_name: Mutoni Judith
-              email: judith@gmail.com
-              phone: "0790070872"
-              role: treasurer
-              group_id: 1
-              status: active
-              created_at: "2026-12-16 15:25:24"
+                email: {type: string, format: email, example: member@example.com}
+                password: {type: string, format: password, example: MemberPassword123!}
       responses:
         '200':
-          description: User updated; returns the profile selected by the path ID
+          description: Login successful; use the returned Bearer token to authorize requests
           content:
             application/json:
-              example:
-                success: true
-                message: User updated
-                data:
-                  id: 11
-                  full_name: Mutoni Judith
-                  email: judith@gmail.com
-                  phone: "0790070872"
-                  role: treasurer
-                  group_id: 1
-                  status: active
-                  created_at: "2026-12-16 15:25:24"
-        '403': {description: Admin role required}
-        '404': {description: User or group not found}
-        '409': {description: Email already exists or last active administrator cannot be changed}
-        '422': {description: Invalid user data}
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '401': {description: Invalid credentials}
+        '403': {description: Account is pending approval, suspended, or not assigned to a group}
   /api/admin/audit-logs:
     get:
       summary: Review security and activity audit logs (admin only)
@@ -384,10 +328,16 @@ paths:
     get:
       summary: Get group
       responses:
-        '200': {description: Group}
+        '200':
+          description: Group including all stored attributes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupRecordResponse'
         '404': {description: Not found}
     put:
       summary: Update group (admin or chairperson)
+      description: Enter the group ID in the path parameter. The request example shows all editable group attributes; include one or more fields to update. The response-only attributes id, created_by, and created_at cannot be changed.
       requestBody:
         required: true
         content:
@@ -395,7 +345,10 @@ paths:
             schema:
               $ref: '#/components/schemas/GroupUpdate'
             example:
-              meeting_day: Friday
+              name: Icyizere Savings Group
+              location: Gasabo, Kigali
+              meeting_day: Saturday
+              share_value: 1000
       responses:
         '200': {description: Updated}
     delete:
@@ -441,11 +394,18 @@ paths:
         required: true
         schema: {type: integer}
     get:
-      summary: Get member
+      summary: Look up a user or member by ID
+      description: Administrators can retrieve any user or member by ID. Other authorized group officers can retrieve profiles in their group. The response includes full_name, email, phone, role, and status.
       responses:
-        '200': {description: Member}
+        '200':
+          description: Member profile for the ID in the path
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberProfileResponse'
     put:
-      summary: Update member
+      summary: Update a user or member by ID
+      description: Administrators can update any user or member, including chairpersons, treasurers, secretaries, auditors, and administrators. Chairpersons and secretaries remain limited to ordinary members in their group. Enter the target ID in the path. The example shows the editable profile fields; send only the fields you want to change. Email addresses must be unique. Only administrators may change group_id.
       requestBody:
         required: true
         content:
@@ -453,14 +413,27 @@ paths:
             schema:
               $ref: '#/components/schemas/MemberUpdate'
             example:
-              phone: "0781111111"
+              full_name: Aline Uwase
+              email: aline@example.com
+              phone: "0780000000"
+              role: member
               status: active
       responses:
         '200': {description: Updated}
+        '401': {description: Missing or invalid token}
+        '403': {description: Admin, chairperson, or secretary role required; only admins can change group_id}
+        '404': {description: User or member not found}
+        '409': {description: Email already exists or the last active admin cannot be deactivated or demoted}
+        '422': {description: Invalid or unsupported update field}
     delete:
-      summary: Delete member
+      summary: Delete a user or member by ID
+      description: Administrators can delete any user or member, including group officers; chairpersons can delete ordinary members in their group. The last active administrator and the signed-in administrator cannot be deleted. Users linked to financial or group records cannot be physically deleted; suspend those accounts instead.
       responses:
         '200': {description: Deleted}
+        '401': {description: Missing or invalid token}
+        '403': {description: Admin or chairperson role required}
+        '404': {description: User or member not found}
+        '409': {description: User has linked records or is the last active administrator}
   /api/savings/members:
     get:
       summary: List active members available for savings recording (treasurer only)
@@ -489,7 +462,7 @@ paths:
   /api/savings:
     get:
       summary: List savings records
-      description: Members see only their own savings and may omit group_id. Administrators and group officers see the selected group's records.
+      description: A member token returns only that member's savings; group_id may be omitted. Supplying another group_id is forbidden. Administrators and group officers can view their permitted group's records.
       parameters:
         - in: query
           name: group_id
@@ -540,12 +513,7 @@ paths:
                         transaction_date: "2026-12-16"
                         recorded_by: 3
                         note: Weekly contribution
-                  - member_id: 4
-                    member_name: Jean Mugabo
-                    role: member
-                    status: active
-                    savings: []
-                total: 2
+                total: 1
         '401': {description: Missing or invalid token}
         '403': {description: Requested group is outside the user's access}
         '404': {description: Group not found}
@@ -588,7 +556,7 @@ paths:
         '200': {description: Loans}
     post:
       summary: Submit loan application
-      description: A member submits an application for themselves. New applications start as pending until a chairperson or admin decides them.
+      description: An active member submits an application for themselves using their Bearer token; omit member_id. New applications start as pending until a chairperson or admin decides them. Authorized officers may submit for a borrower by providing member_id.
       requestBody:
         required: true
         content:
@@ -599,7 +567,6 @@ paths:
               principal: 50000
               interest_rate: 5
               purpose: Small business
-              member_id: 2
       responses:
         '201':
           description: Submitted and awaiting a chairperson or admin decision
@@ -611,7 +578,7 @@ paths:
                 data: {id: 1, status: pending}
         '400': {description: Invalid JSON request body}
         '401': {description: Missing or invalid token}
-        '403': {description: User cannot submit a loan for this group}
+        '403': {description: User cannot submit a loan for this group or a member tried to submit for another user}
         '422': {description: Invalid or incomplete loan application}
   /api/loans/{id}:
     parameters:
@@ -715,7 +682,7 @@ paths:
   /api/repayment-requests:
     get:
       summary: List repayment requests for a group
-      description: Returns requests grouped by member, including pending, approved, rejected, and recorded statuses. Members see only their own requests and may omit group_id; administrators, auditors, chairpersons, and treasurers can see the group queue.
+      description: Returns requests grouped by member, including pending, approved, rejected, and recorded statuses. A member token sees only that member's requests and may omit group_id. Administrators, auditors, chairpersons, and treasurers can see the permitted group queue.
       parameters:
         - in: query
           name: group_id
@@ -781,7 +748,7 @@ paths:
         '422': {description: group_id is required or invalid}
     post:
       summary: Request loan repayment (member or treasurer)
-      description: Members may request repayment only for their own approved loan. Treasurers may submit a request for an active borrower in their group.
+      description: Use an active member's Bearer token to request repayment against one of that member's approved loans. Treasurers may submit a request for an active borrower in their group.
       requestBody:
         required: true
         content:
@@ -822,7 +789,7 @@ paths:
   /api/fines:
     get:
       summary: List fines visible to the authenticated user
-      description: Members see only their own fines and may omit group_id. Administrators and group officers see the selected group's fines.
+      description: A member token returns only that member's fines; group_id may be omitted. Supplying another group_id is forbidden. Administrators and group officers can view their permitted group's fines.
       parameters:
         - in: query
           name: group_id
@@ -938,3 +905,26 @@ paths:
       responses:
         '200': {description: Member status updated}
         '403': {description: Forbidden}
+  /api/members/{id}/password:
+    put:
+      summary: Reset a user's password (admin only)
+      description: Administrators can reset the password for any user, including members and group leaders. The new password must be 12 to 72 characters; only its password hash is stored and the password is not included in the response.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: {type: integer, minimum: 1}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MemberPasswordReset'
+            example:
+              password: TemporaryResetPass2026!
+      responses:
+        '200': {description: Password reset}
+        '401': {description: Missing or invalid token}
+        '403': {description: Admin role required}
+        '404': {description: User not found}
+        '422': {description: Password must be 12 to 72 characters}

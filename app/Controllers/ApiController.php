@@ -79,6 +79,7 @@ class ApiController {
         return $value;
     }
     private function validDateValue(string $value): bool {
+        if (strlen($value)!==10 || !preg_match('/^\d{4}-\d{2}-\d{2}$/D',$value)) return false;
         $date=\DateTimeImmutable::createFromFormat('!Y-m-d',$value);
         $errors=\DateTimeImmutable::getLastErrors();
         return $date!==false&&($errors===false||($errors['warning_count']===0&&$errors['error_count']===0))&&$date->format('Y-m-d')===$value;
@@ -167,10 +168,23 @@ class ApiController {
             $this->audit($u,'login_blocked','auth',(int)$u['id'],['status'=>$u['status'],'ip'=>$_SERVER['REMOTE_ADDR']??null]);
             Response::json(['success'=>false,'message'=>'Account is pending approval or suspended'],403);
         }
+        if($u['role']!=='admin'&&$u['group_id']===null) {
+            $this->audit($u,'login_blocked','auth',(int)$u['id'],['reason'=>'group_not_assigned','ip'=>$_SERVER['REMOTE_ADDR']??null]);
+            Response::json(['success'=>false,'message'=>'Account is not assigned to a group'],403);
+        }
         $this->audit($u,'login_success','auth',(int)$u['id'],['ip'=>$_SERVER['REMOTE_ADDR']??null]);
         Response::json(['success'=>true,'data'=>['token'=>Auth::token($u),'token_type'=>'Bearer','expires_in'=>(int)($_ENV['JWT_TTL']??3600),'user'=>['id'=>(int)$u['id'],'full_name'=>$u['full_name'],'role'=>$u['role'],'group_id'=>$u['group_id']]]]);
     }
     public function me(): never { Response::json(['success'=>true,'data'=>$this->auth()]); }
+    public function resetUserPassword(int $id): never {
+        $u=$this->auth();Auth::allow($u,['admin']);$d=$this->input(['password']);$this->validateStringFields($d,['password']);
+        if(strlen($d['password'])<12||strlen($d['password'])>72)Response::json(['success'=>false,'message'=>'Password must be 12 to 72 characters'],422);
+        $user=$this->db->prepare('SELECT id FROM users WHERE id=?');$user->execute([$id]);
+        if(!$user->fetchColumn())Response::json(['success'=>false,'message'=>'User not found'],404);
+        $q=$this->db->prepare('UPDATE users SET password_hash=? WHERE id=?');$q->execute([password_hash($d['password'],PASSWORD_DEFAULT),$id]);
+        $this->audit($u,'password_reset','user',$id);
+        Response::json(['success'=>true,'message'=>'User password reset']);
+    }
 
     public function groups(): never {
         $u=$this->auth();Auth::allow($u,['admin']);$window=$this->listWindow();[$scope,$args]=$this->scopedGroupConditions($u,'g.id');$conditions=[];
@@ -200,102 +214,26 @@ class ApiController {
     }
     public function updateGroup(int $id): never {
         $u=$this->auth();Auth::allow($u,['admin','chairperson']);$d=Request::body();
+        $unknownFields=array_diff(array_keys($d),['name','location','meeting_day','share_value']);
+        if($unknownFields)Response::json(['success'=>false,'message'=>'Unsupported field','errors'=>array_fill_keys($unknownFields,'This field cannot be updated')],422);
         $this->validateStringFields($d,['name','location','meeting_day'],['meeting_day']);
         $this->validateTextLengths($d,['name'=>120,'location'=>180,'meeting_day'=>20]);
         if(!$d)Response::json(['success'=>false,'message'=>'At least one field is required'],422);
         if(array_key_exists('name',$d)&&trim($d['name'])==='')Response::json(['success'=>false,'message'=>'name cannot be empty'],422);
         if(array_key_exists('location',$d)&&trim($d['location'])==='')Response::json(['success'=>false,'message'=>'location cannot be empty'],422);
         if(array_key_exists('share_value',$d)&&(!is_numeric($d['share_value'])||!is_finite((float)$d['share_value'])||(float)$d['share_value']<0||(float)$d['share_value']>9999999999.99))Response::json(['success'=>false,'message'=>'share_value must be between zero and 9999999999.99'],422);
-        $q=$this->db->prepare("UPDATE vsla_groups SET name=COALESCE(?,name),location=COALESCE(?,location),meeting_day=COALESCE(?,meeting_day),share_value=COALESCE(?,share_value) WHERE id=? AND (?='admin' OR id=?)");
-        try{$q->execute([$d['name']??null,$d['location']??null,$d['meeting_day']??null,$d['share_value']??null,$id,$u['role'],$u['group_id']]);}
+        $fields=[];$values=[];
+        foreach(['name','location','meeting_day','share_value'] as $field){if(array_key_exists($field,$d)){$fields[]="{$field}=?";$values[]=in_array($field,['name','location'],true)?trim($d[$field]):$d[$field];}}
+        $q=$this->db->prepare('UPDATE vsla_groups SET '.implode(',',$fields)." WHERE id=? AND (?='admin' OR id=?)");
+        try{$q->execute([...$values,$id,$u['role'],$u['group_id']]);}
         catch(\PDOException $e){if($e->getCode()==='23000')Response::json(['success'=>false,'message'=>'Group name already exists'],409);throw $e;}
-        if(!$q->rowCount())Response::json(['success'=>false,'message'=>'Group not found or unchanged'],404);$this->audit($u,'update','group',$id);Response::json(['success'=>true,'message'=>'Group updated']);
+        if(!$q->rowCount()){$exists=$this->db->prepare("SELECT id FROM vsla_groups WHERE id=? AND (?='admin' OR id=?)");$exists->execute([$id,$u['role'],$u['group_id']]);if(!$exists->fetchColumn())Response::json(['success'=>false,'message'=>'Group not found'],404);}
+        $this->audit($u,'update','group',$id);Response::json(['success'=>true,'message'=>'Group updated']);
     }
     public function deleteGroup(int $id): never {
         $u=$this->auth();Auth::allow($u,['admin']);$q=$this->db->prepare("DELETE FROM vsla_groups WHERE id=?");$q->execute([$id]);if(!$q->rowCount())Response::json(['success'=>false,'message'=>'Group not found'],404);$this->audit($u,'delete','group',$id);Response::json(['success'=>true,'message'=>'Group deleted']);
     }
 
-    public function adminUsers(): never {
-        $u=$this->auth();Auth::allow($u,['admin']);
-        $window=$this->listWindow();$conditions=[];$params=[];
-        $search=$this->optionalTextQuery('search');
-        if($search!==null){$conditions[]="(full_name LIKE ? ESCAPE '!' OR email LIKE ? ESCAPE '!')";$pattern=$this->searchPattern($search);$params[]=$pattern;$params[]=$pattern;}
-        $role=$this->optionalEnumQuery('role',['admin','chairperson','treasurer','secretary','auditor','member']);
-        if($role!==null){$conditions[]='role=?';$params[]=$role;}
-        $status=$this->optionalEnumQuery('status',['active','pending','suspended']);
-        if($status!==null){$conditions[]='status=?';$params[]=$status;}
-        $groupId=$this->optionalIntQuery('group_id');
-        if($groupId!==null){$conditions[]='group_id=?';$params[]=$groupId;}
-        $where=$conditions?' WHERE '.implode(' AND ',$conditions):'';
-        $count=$this->db->prepare("SELECT COUNT(*) FROM users{$where}");$count->execute($params);$total=(int)$count->fetchColumn();
-        $q=$this->db->prepare("SELECT id,full_name,email,phone,role,group_id,status,created_at FROM users{$where} ORDER BY id LIMIT ? OFFSET ?");
-        $this->executePage($q,$params,$window['per_page'],$window['offset']);
-        Response::json(['success'=>true,'data'=>$q->fetchAll(),'pagination'=>$this->pageMetadata($window['page'],$window['per_page'],$total)]);
-    }
-    public function showAdminUser(int $id): never {
-        $u=$this->auth();Auth::allow($u,['admin']);
-        $q=$this->db->prepare("SELECT id,full_name,email,phone,role,group_id,status,created_at FROM users WHERE id=?");
-        $q->execute([$id]);$user=$q->fetch();
-        if(!$user)Response::json(['success'=>false,'message'=>'User not found'],404);
-        Response::json(['success'=>true,'data'=>$user]);
-    }
-    public function createAdminUser(): never {
-        $u=$this->auth();Auth::allow($u,['admin']);$d=$this->input(['full_name','email','password','role']);
-        $this->validateStringFields($d,['full_name','email','password','phone','role','status'],['phone']);
-        $this->validateTextLengths($d,['full_name'=>120,'email'=>190,'phone'=>30,'password'=>72]);
-        $roles=['admin','chairperson','treasurer','secretary','auditor','member'];
-        $statuses=['active','pending','suspended'];
-        if(!filter_var($d['email'],FILTER_VALIDATE_EMAIL)||strlen($d['password'])<12)Response::json(['success'=>false,'message'=>'Use a valid email and password of 12 to 72 characters'],422);
-        if(!in_array($d['role'],$roles,true))Response::json(['success'=>false,'message'=>'Invalid role'],422);
-        $status=$d['status']??'active';
-        if(!in_array($status,$statuses,true))Response::json(['success'=>false,'message'=>'Invalid status'],422);
-        $groupId=null;
-        if($d['role']!=='admin'){
-            if(!isset($d['group_id'])||filter_var($d['group_id'],FILTER_VALIDATE_INT)===false||(int)$d['group_id']<1)Response::json(['success'=>false,'message'=>'A valid group_id is required for non-admin users'],422);
-            $groupId=(int)$d['group_id'];$g=$this->db->prepare("SELECT id FROM vsla_groups WHERE id=?");$g->execute([$groupId]);
-            if(!$g->fetchColumn())Response::json(['success'=>false,'message'=>'Group not found'],404);
-        }
-        $q=$this->db->prepare("INSERT INTO users(full_name,email,phone,password_hash,role,group_id,status) VALUES(?,?,?,?,?,?,?)");
-        try{$q->execute([trim($d['full_name']),strtolower(trim($d['email'])),$d['phone']??null,password_hash($d['password'],PASSWORD_DEFAULT),$d['role'],$groupId,$status]);}
-        catch(\PDOException $e){if($e->getCode()==='23000')Response::json(['success'=>false,'message'=>'Email already exists or group is invalid'],409);throw $e;}
-        $id=(int)$this->db->lastInsertId();$this->audit($u,'create','user',$id,['role'=>$d['role'],'group_id'=>$groupId,'status'=>$status]);
-        Response::json(['success'=>true,'data'=>['id'=>$id]],201);
-    }
-    public function updateAdminUser(int $id): never {
-        $u=$this->auth();Auth::allow($u,['admin']);$d=Request::body();
-        $this->validateStringFields($d,['full_name','email','phone','role','status'],['phone']);
-        $this->validateTextLengths($d,['full_name'=>120,'email'=>190,'phone'=>30]);
-        $q=$this->db->prepare("SELECT id,full_name,email,phone,role,group_id,status FROM users WHERE id=?");$q->execute([$id]);$existing=$q->fetch();
-        if(!$existing)Response::json(['success'=>false,'message'=>'User not found'],404);
-        if(!$d)Response::json(['success'=>false,'message'=>'At least one field is required'],422);
-        $roles=['admin','chairperson','treasurer','secretary','auditor','member'];$statuses=['active','pending','suspended'];
-        $role=$d['role']??$existing['role'];$status=$d['status']??$existing['status'];
-        if(!in_array($role,$roles,true))Response::json(['success'=>false,'message'=>'Invalid role'],422);
-        if(!in_array($status,$statuses,true))Response::json(['success'=>false,'message'=>'Invalid status'],422);
-        $fullName=isset($d['full_name'])?trim($d['full_name']):$existing['full_name'];
-        if(!is_string($fullName)||trim($fullName)==='')Response::json(['success'=>false,'message'=>'full_name cannot be empty'],422);
-        $email=array_key_exists('email',$d)?strtolower(trim($d['email'])):$existing['email'];
-        if(!filter_var($email,FILTER_VALIDATE_EMAIL))Response::json(['success'=>false,'message'=>'email must be a valid email address'],422);
-        $phone=array_key_exists('phone',$d)?$d['phone']:$existing['phone'];
-        $groupId=$role==='admin'?null:(array_key_exists('group_id',$d)?(filter_var($d['group_id'],FILTER_VALIDATE_INT)!==false?(int)$d['group_id']:null):($existing['group_id']===null?null:(int)$existing['group_id']));
-        if($role!=='admin'){
-            if($groupId===null||$groupId<1)Response::json(['success'=>false,'message'=>'A valid group_id is required for non-admin users'],422);
-            $g=$this->db->prepare("SELECT id FROM vsla_groups WHERE id=?");$g->execute([$groupId]);
-            if(!$g->fetchColumn())Response::json(['success'=>false,'message'=>'Group not found'],404);
-        }
-        if((int)$u['id']===$id&&($role!=='admin'||$status!=='active'))Response::json(['success'=>false,'message'=>'You cannot deactivate or demote your own admin account'],409);
-        if($existing['role']==='admin'&&$existing['status']==='active'&&($role!=='admin'||$status!=='active')){
-            $admins=$this->db->prepare("SELECT COUNT(*) FROM users WHERE role='admin' AND status='active' AND id<>?");$admins->execute([$id]);
-            if((int)$admins->fetchColumn()===0)Response::json(['success'=>false,'message'=>'Cannot deactivate or demote the last active admin'],409);
-        }
-        $update=$this->db->prepare("UPDATE users SET full_name=?,email=?,phone=?,role=?,group_id=?,status=? WHERE id=?");
-        try{$update->execute([$fullName,$email,$phone,$role,$groupId,$status,$id]);}
-        catch(\PDOException $e){if($e->getCode()==='23000')Response::json(['success'=>false,'message'=>'Email already exists'],409);throw $e;}
-        $this->audit($u,'update','user',$id,['role'=>$role,'group_id'=>$groupId,'status'=>$status]);
-        $updatedUser=$this->db->prepare("SELECT id,full_name,email,phone,role,group_id,status,created_at FROM users WHERE id=?");
-        $updatedUser->execute([$id]);
-        Response::json(['success'=>true,'message'=>'User updated','data'=>$updatedUser->fetch()]);
-    }
     public function auditLogs(): never {
         $u=$this->auth();Auth::allow($u,['admin']);
         $limit=$this->optionalIntQuery('limit')??100;$offset=$this->optionalIntQuery('offset',0)??0;
@@ -345,14 +283,42 @@ class ApiController {
     }
     public function updateMember(int $id): never {
         $u=$this->auth();Auth::allow($u,['admin','chairperson','secretary']);$d=Request::body();
-        $this->validateStringFields($d,['full_name','phone','status','role'],['phone']);
-        $this->validateTextLengths($d,['full_name'=>120,'phone'=>30]);
+        $unknownFields=array_diff(array_keys($d),['full_name','email','phone','status','role','group_id']);
+        if($unknownFields)Response::json(['success'=>false,'message'=>'Unsupported field','errors'=>array_fill_keys($unknownFields,'This field cannot be updated')],422);
+        $this->validateStringFields($d,['full_name','email','phone','status','role'],['phone']);
+        $this->validateTextLengths($d,['full_name'=>120,'email'=>190,'phone'=>30]);
         if(!$d)Response::json(['success'=>false,'message'=>'At least one field is required'],422);
         if(isset($d['full_name'])&&trim($d['full_name'])==='')Response::json(['success'=>false,'message'=>'full_name cannot be empty'],422);
+        if(array_key_exists('email',$d)){$d['email']=strtolower(trim($d['email']));if(!filter_var($d['email'],FILTER_VALIDATE_EMAIL))Response::json(['success'=>false,'message'=>'email must be a valid email address'],422);}
         if(isset($d['status'])&&!in_array($d['status'],['active','pending','suspended'],true))Response::json(['success'=>false,'message'=>'Invalid status'],422);
-        $q=$this->db->prepare("UPDATE users SET full_name=COALESCE(?,full_name),phone=COALESCE(?,phone),status=COALESCE(?,status),role=COALESCE(?,role) WHERE id=? AND (?='admin' OR group_id=?) AND role='member'");
-        $role=$d['role']??null;if($role!==null && !in_array($role,['member','treasurer','secretary','auditor','chairperson'],true))Response::json(['success'=>false,'message'=>'Invalid role'],422);
-        $q->execute([$d['full_name']??null,$d['phone']??null,$d['status']??null,$role,$id,$u['role'],$u['group_id']]);if(!$q->rowCount())Response::json(['success'=>false,'message'=>'Member not found or unchanged'],404);$this->audit($u,'update','user',$id,['role'=>$role,'status'=>$d['status']??null]);Response::json(['success'=>true,'message'=>'Member updated']);
+        if(array_key_exists('group_id',$d)&&$u['role']!=='admin')Response::json(['success'=>false,'message'=>'Only administrators can change a user group'],403);
+        if(array_key_exists('group_id',$d)&&$d['group_id']!==null&&((!is_string($d['group_id'])&&!is_int($d['group_id']))||filter_var($d['group_id'],FILTER_VALIDATE_INT)===false||(int)$d['group_id']<1))Response::json(['success'=>false,'message'=>'group_id must be a positive integer or null'],422);
+        $scope=$u['role']==='admin'?'1=1':'role=\'member\' AND group_id=?';$lookup=$this->db->prepare("SELECT id,full_name,email,phone,role,group_id,status FROM users WHERE id=? AND {$scope}");
+        $lookup->execute($u['role']==='admin'?[$id]:[$id,$u['group_id']]);$existing=$lookup->fetch();
+        if(!$existing)Response::json(['success'=>false,'message'=>'Member not found'],404);
+        $roles=$u['role']==='admin'?['admin','chairperson','treasurer','secretary','auditor','member']:['member','treasurer','secretary','auditor','chairperson'];
+        $role=$d['role']??$existing['role'];$status=$d['status']??$existing['status'];
+        if(!in_array($role,$roles,true))Response::json(['success'=>false,'message'=>'Invalid role'],422);
+        $fullName=array_key_exists('full_name',$d)?trim($d['full_name']):$existing['full_name'];
+        $email=array_key_exists('email',$d)?$d['email']:$existing['email'];
+        $phone=array_key_exists('phone',$d)?$d['phone']:$existing['phone'];
+        if($role==='admin'&&array_key_exists('group_id',$d)&&$d['group_id']!==null)Response::json(['success'=>false,'message'=>'Admin accounts cannot be assigned to a group'],422);
+        if($role==='admin')$groupId=null;
+        elseif(array_key_exists('group_id',$d))$groupId=$d['group_id']===null?null:(int)$d['group_id'];
+        else $groupId=$existing['group_id']===null?null:(int)$existing['group_id'];
+        if($role!=='admin'){
+            if($groupId===null||$groupId<1)Response::json(['success'=>false,'message'=>'A valid group_id is required for non-admin users'],422);
+            $group=$this->db->prepare('SELECT id FROM vsla_groups WHERE id=?');$group->execute([$groupId]);
+            if(!$group->fetchColumn())Response::json(['success'=>false,'message'=>'Group not found'],404);
+        }
+        if($u['role']==='admin'&&(int)$u['id']===$id&&($role!=='admin'||$status!=='active'))Response::json(['success'=>false,'message'=>'You cannot deactivate or demote your own admin account'],409);
+        if($existing['role']==='admin'&&$existing['status']==='active'&&($role!=='admin'||$status!=='active')){
+            $admins=$this->db->prepare("SELECT COUNT(*) FROM users WHERE role='admin' AND status='active' AND id<>?");$admins->execute([$id]);
+            if((int)$admins->fetchColumn()===0)Response::json(['success'=>false,'message'=>'Cannot deactivate or demote the last active admin'],409);
+        }
+        $q=$this->db->prepare('UPDATE users SET full_name=?,email=?,phone=?,role=?,group_id=?,status=? WHERE id=?');
+        try{$q->execute([$fullName,$email,$phone,$role,$groupId,$status,$id]);}catch(\PDOException $e){if($e->getCode()==='23000')Response::json(['success'=>false,'message'=>'Email already exists'],409);throw $e;}
+        $this->audit($u,'update','user',$id,['role'=>$role,'group_id'=>$groupId,'status'=>$status]);Response::json(['success'=>true,'message'=>'User updated']);
     }
     public function approveMember(int $id): never {
         $u=$this->auth();Auth::allow($u,['admin','chairperson']);$d=$this->input(['status']);
@@ -363,7 +329,18 @@ class ApiController {
         $this->audit($u,'member_'.$d['status'],'member',$id);Response::json(['success'=>true,'message'=>'Member status updated']);
     }
     public function deleteMember(int $id): never {
-        $u=$this->auth();Auth::allow($u,['admin','chairperson']);$q=$this->db->prepare("DELETE FROM users WHERE id=? AND (?='admin' OR group_id=?) AND role='member'");$q->execute([$id,$u['role'],$u['group_id']]);if(!$q->rowCount())Response::json(['success'=>false,'message'=>'Member not found'],404);$this->audit($u,'delete','user',$id);Response::json(['success'=>true,'message'=>'Member deleted']);
+        $u=$this->auth();Auth::allow($u,['admin','chairperson']);
+        $scope=$u['role']==='admin'?'1=1':'role=\'member\' AND group_id=?';$lookup=$this->db->prepare("SELECT id,role,status FROM users WHERE id=? AND {$scope}");
+        $lookup->execute($u['role']==='admin'?[$id]:[$id,$u['group_id']]);$target=$lookup->fetch();
+        if(!$target)Response::json(['success'=>false,'message'=>'Member not found'],404);
+        if($u['role']==='admin'&&(int)$u['id']===$id)Response::json(['success'=>false,'message'=>'You cannot delete your own admin account'],409);
+        if($target['role']==='admin'&&$target['status']==='active'){
+            $admins=$this->db->prepare("SELECT COUNT(*) FROM users WHERE role='admin' AND status='active' AND id<>?");$admins->execute([$id]);
+            if((int)$admins->fetchColumn()===0)Response::json(['success'=>false,'message'=>'Cannot delete the last active admin'],409);
+        }
+        $q=$this->db->prepare('DELETE FROM users WHERE id=?');
+        try{$q->execute([$id]);}catch(\PDOException $e){if($e->getCode()==='23000')Response::json(['success'=>false,'message'=>'User has linked records and cannot be deleted; suspend the account instead'],409);throw $e;}
+        $this->audit($u,'delete','user',$id);Response::json(['success'=>true,'message'=>'User deleted']);
     }
 
     public function savings(): never {
@@ -417,8 +394,9 @@ class ApiController {
         Response::json(['success'=>true,'data'=>$q->fetchAll(),'pagination'=>$this->pageMetadata($window['page'],$window['per_page'],$total)]);
     }
     public function createLoan(): never {
-        $u=$this->auth();$d=$this->input(['principal','purpose']);$this->validateStringFields($d,['purpose']);$this->validateTextLengths($d,['purpose'=>255]);
+        $u=$this->auth();Auth::allow($u,['admin','chairperson','treasurer','secretary','member']);$d=$this->input(['principal','purpose']);$this->validateStringFields($d,['purpose']);$this->validateTextLengths($d,['purpose'=>255]);
         if(array_key_exists('member_id',$d)&&(filter_var($d['member_id'],FILTER_VALIDATE_INT)===false||(int)$d['member_id']<1))Response::json(['success'=>false,'message'=>'member_id must be a positive integer'],422);
+        if($u['role']==='member'&&array_key_exists('member_id',$d)&&(int)$d['member_id']!==(int)$u['id'])Response::json(['success'=>false,'message'=>'Members can submit loan applications only for themselves'],403);
         $memberId=$u['role']==='member'?(int)$u['id']:(int)($d['member_id']??0);
         if(!$memberId)Response::json(['success'=>false,'message'=>'member_id is required'],422);
         if(!$this->positiveAmount($d['principal']))Response::json(['success'=>false,'message'=>'Principal must be greater than zero and within the supported range'],422);
