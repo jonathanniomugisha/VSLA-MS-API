@@ -47,6 +47,15 @@ app.use((req, res, next) => {
   res.set('Cache-Control', 'no-store');
   next();
 });
+app.get('/', (_req, res) => send(res, {
+  data: {
+    service: 'VSLA Management API',
+    status: 'running',
+    health: '/api/health',
+    docs: '/api/docs',
+    openapi: '/docs/openapi.yaml'
+  }
+}));
 app.get(['/api/docs','/swagger'], (_req, res) => {
   res.removeHeader('Content-Security-Policy');
   res.sendFile(path.join(projectRoot, 'public', 'swagger.html'));
@@ -571,6 +580,7 @@ app.get('/api/reports/group-summary', auth, route(async (req, res) => {
 app.use((_req, _res, next) => next(new ApiError(404, 'Route not found')));
 app.use((error, _req, res, _next) => {
   if (res.headersSent) return;
+  const debug = process.env.NODE_ENV !== 'production' && process.env.APP_DEBUG === 'true';
   let status = error.status || 500, message = error.message || 'Server error';
   if (error.code === '23505') { status = 409; message = 'Request conflicts with existing data'; }
   else if (error.code === '23503') { status = 409; message = 'A linked record prevents this change'; }
@@ -578,10 +588,10 @@ app.use((error, _req, res, _next) => {
   else if (error.code === 'P2025') { status = 404; message = 'Requested record was not found'; }
   else if (error.code?.startsWith('22')) { status = 422; message = 'Request data is outside the supported range'; }
   else if (error.code?.startsWith('08') || error.code?.startsWith('P10') || ['ECONNREFUSED','ENOTFOUND','ETIMEDOUT','ECONNRESET','28P01','3D000','57P01'].includes(error.code)) { status = 503; message = 'Database unavailable'; }
-  if (status >= 500) { console.error(error); if (process.env.APP_DEBUG !== 'true') message = 'Server error'; }
+  if (status >= 500) { console.error(error); if (!debug) message = 'Server error'; }
   const body = { success: false, message };
   if (error.errors) body.errors = error.errors;
-  if (status >= 500 && process.env.APP_DEBUG === 'true') body.error = error.message;
+  if (status >= 500 && debug) body.error = error.message;
   res.status(status).json(body);
 });
 

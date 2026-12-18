@@ -46,14 +46,22 @@ test('NEON_DATABASE_URL takes precedence over a platform-provided DATABASE_URL',
   assert.deepEqual(config.ssl, { rejectUnauthorized: true });
 });
 
-test('DATABASE_URL remains the connection string fallback', () => {
-  const databaseUrl = 'postgresql://addon.example/vsla?sslmode=no-verify';
+test('DATABASE_URL remains the connection string fallback with verified TLS', () => {
+  const databaseUrl = 'postgresql://addon.example/vsla?sslmode=require';
   setEnv({ DATABASE_URL: databaseUrl });
 
   const config = postgresConfig();
 
   assert.equal(config.connectionString, databaseUrl);
-  assert.deepEqual(config.ssl, { rejectUnauthorized: false });
+  assert.deepEqual(config.ssl, { rejectUnauthorized: true });
+});
+
+test('unverified PostgreSQL TLS modes are rejected', () => {
+  setEnv({ DATABASE_URL: 'postgresql://addon.example/vsla?sslmode=no-verify' });
+  assert.throws(() => postgresConfig(), /sslmode=no-verify is not allowed/);
+
+  setEnv({ PGSSL: 'true', PGSSL_REJECT_UNAUTHORIZED: 'false' });
+  assert.throws(() => postgresConfig(), /Unverified PostgreSQL TLS is not allowed/);
 });
 
 test('individual PostgreSQL settings remain available without a connection string', () => {

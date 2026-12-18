@@ -4,11 +4,13 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=20.19"
+    "node": ">=24.0.0"
   },
   "scripts": {
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
+    "build": "npm run prisma:generate",
+    "test": "node --test",
     "prisma:generate": "prisma generate",
     "db:setup": "node scripts/apply-schema.js",
     "db:local:start": "node scripts/start-local-postgres.js",
@@ -31,5 +33,8 @@
   },
   "devDependencies": {
     "prisma": "^7.10.1"
+  },
+  "overrides": {
+    "effect": "3.22.1"
   }
 }

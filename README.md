@@ -13,7 +13,7 @@ The API keeps the existing `/api/...` routes and response shapes. Authentication
 
 ## Run locally
 
-Install Node.js 20.19+ and configure `NEON_DATABASE_URL` or `DATABASE_URL` in `.env` to the Neon PostgreSQL URL for this project. `NEON_DATABASE_URL` takes precedence when a deployment platform manages `DATABASE_URL`. Keep the URL private and out of source control. In the project root:
+Install Node.js 24 or later and configure `NEON_DATABASE_URL` or `DATABASE_URL` in `.env` to the Neon PostgreSQL URL for this project. `NEON_DATABASE_URL` takes precedence when a deployment platform manages `DATABASE_URL`. Keep the URL private and out of source control. In the project root:
 
 ```powershell
 if (!(Test-Path .env)) { Copy-Item .env.example .env }
@@ -28,7 +28,7 @@ npm run db:setup
 npm start
 ```
 
-The API runs at `http://localhost:3000`. Its health endpoint is `http://localhost:3000/api/health`.
+The API runs at `http://localhost:3000`. Its root endpoint shows the service name and links to health and API documentation. Its health endpoint is `http://localhost:3000/api/health`.
 Swagger UI is served at `http://localhost:3000/api/docs` and reads the OpenAPI spec from `/docs/openapi.yaml`.
 
 In another terminal, set up the React app:
@@ -76,13 +76,15 @@ The schema and API now use PostgreSQL. `scripts/migrate-mysql-to-postgres.js` co
 
 If the MySQL host requires a custom certificate, set `MYSQL_SSL_CA_PATH` to that CA certificate file. The importer verifies TLS certificates; it does not turn off certificate validation. The destination must be empty so the script can preserve row IDs and reset identity sequences without mixing records.
 
-## Deploy the API on Render
+## Deploy the API on EthioDeploy
 
-1. Create a Web Service from this repository and select Docker. Leave the Docker build context and Dockerfile path as `.` and `./Dockerfile`.
-2. Set `DATABASE_URL` (or `NEON_DATABASE_URL` if the platform manages `DATABASE_URL`) to the Neon connection string and `JWT_SECRET` to a new random secret (32+ characters). Add any custom frontend domain to `CORS_ALLOWED_ORIGINS`. Add secrets in Render's environment settings; do not commit `.env`. The container creates missing schema objects at startup.
-4. After deployment, check `https://YOUR-API.onrender.com/api/health`.
+The API listens on `0.0.0.0` and reads the platform-provided `PORT`. The repository's Dockerfile builds the Prisma client, applies the idempotent PostgreSQL schema at container startup, and starts the API. EthioDeploy builds the Dockerfile from the repository root and deploys each pushed commit to the project's configured branch.
 
-The API container does not serve the frontend. Deploy `frontend/` as a separate Vercel project: set its Root Directory to `frontend` and set `VITE_API_BASE_URL` to the Render API origin. The default Circle Vercel origin is already allowed; add any custom Vercel domain to the API's `CORS_ALLOWED_ORIGINS` value. A frontend build uses `npm run build` and writes `frontend/dist`.
+1. In EthioDeploy, create or open the project connected to `jonathanniomugisha/VSLA-MS-API` and confirm its root directory is the repository root.
+2. In the project's environment settings, configure `DATABASE_URL` or `NEON_DATABASE_URL` with the intended PostgreSQL connection string and set `JWT_SECRET` to a new random value of at least 32 characters. Keep `APP_DEBUG=false`. Add any production frontend origin to `CORS_ALLOWED_ORIGINS`. Do not upload the local `.env` file or commit credentials.
+3. Deploy the default branch and wait for the platform health check. Check `/api/health`; it must report the database connected and schema ready. The service root `/` lists links to health and Swagger UI.
+
+The API container does not serve the frontend. Keep `frontend/` on its Vercel project, set `VITE_API_BASE_URL` there to the deployed API origin, and redeploy the frontend. The default Circle Vercel origin is already allowed; add any custom Vercel domain to `CORS_ALLOWED_ORIGINS`. A frontend build uses `npm run build` in `frontend/` and writes `frontend/dist`.
 
 The existing MySQL records have been copied to the configured Neon database: 3 groups, 21 users, 5 savings records, 3 loans, 2 fines, and 114 audit logs. The MySQL source remains unchanged.
 

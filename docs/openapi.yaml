@@ -199,6 +199,27 @@ components:
 security:
   - bearerAuth: []
 paths:
+  /:
+    get:
+      summary: API service information
+      description: Returns service status and links to the health check and API documentation.
+      responses:
+        '200':
+          description: API service is running.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: {type: boolean, example: true}
+                  data:
+                    type: object
+                    properties:
+                      service: {type: string, example: VSLA Management API}
+                      status: {type: string, example: running}
+                      health: {type: string, example: /api/health}
+                      docs: {type: string, example: /api/docs}
+                      openapi: {type: string, example: /docs/openapi.yaml}
   /api/health:
     get:
       security: []

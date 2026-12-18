@@ -2,11 +2,16 @@ export function postgresConfig() {
   const connectionString = process.env.NEON_DATABASE_URL || process.env.DATABASE_URL || undefined;
   let ssl;
   if (process.env.PGSSL === 'true') {
-    ssl = { rejectUnauthorized: process.env.PGSSL_REJECT_UNAUTHORIZED !== 'false' };
+    if (process.env.PGSSL_REJECT_UNAUTHORIZED === 'false') {
+      throw new Error('Unverified PostgreSQL TLS is not allowed. Use a trusted database certificate.');
+    }
+    ssl = { rejectUnauthorized: true };
   } else if (connectionString) {
     const sslMode = new URL(connectionString).searchParams.get('sslmode');
+    if (sslMode === 'no-verify') {
+      throw new Error('sslmode=no-verify is not allowed. Use sslmode=require with certificate verification.');
+    }
     if (sslMode === 'require') ssl = { rejectUnauthorized: true };
-    if (sslMode === 'no-verify') ssl = { rejectUnauthorized: false };
     if (sslMode === 'verify-ca' || sslMode === 'verify-full') ssl = { rejectUnauthorized: true };
   }
   return {
