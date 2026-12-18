@@ -42,7 +42,7 @@ npm run dev
 
 Open `http://localhost:5173`. `VITE_API_BASE_URL` defaults to `http://localhost:3000`; set `CORS_ALLOWED_ORIGINS=http://localhost:5173` in the API `.env`.
 
-The local API allows loopback browser origins during development. The deployed Circle Vercel origin (`https://vsla-circle-frontend.vercel.app`) is included in the API allowlist; add any custom frontend domains to `CORS_ALLOWED_ORIGINS`.
+The local API allows loopback browser origins during development. The deployed Circle Vercel origin (`https://vsla-circle-frontend.vercel.app`) and this project's Vercel previews under the `jonathan-429f` account are allowed; add any other custom frontend domains to `CORS_ALLOWED_ORIGINS`.
 
 ## Sign-up and sign-in
 

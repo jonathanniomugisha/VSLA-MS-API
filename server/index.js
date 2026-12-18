@@ -34,7 +34,8 @@ app.use(cors({
     const isLocalDevelopmentOrigin = process.env.NODE_ENV !== 'production'
       && process.env.APP_ENV !== 'production'
       && /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/.test(origin || '');
-    if (!origin || allowedOrigins.has('*') || allowedOrigins.has(origin) || isLocalDevelopmentOrigin) return callback(null, true);
+    const isCircleVercelPreview = /^https:\/\/vsla-circle-frontend-[a-z0-9-]+-jonathan-429f\.vercel\.app$/.test(origin || '');
+    if (!origin || allowedOrigins.has('*') || allowedOrigins.has(origin) || isLocalDevelopmentOrigin || isCircleVercelPreview) return callback(null, true);
     return callback(new ApiError(403, 'Origin is not allowed'));
   },
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
