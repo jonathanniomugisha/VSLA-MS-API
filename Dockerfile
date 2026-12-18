@@ -2,6 +2,7 @@ FROM node:20-alpine
 
 ENV NODE_ENV=production
 WORKDIR /app
+RUN apk add --no-cache openssl
 
 COPY package.json package-lock.json prisma.config.ts ./
 COPY prisma ./prisma

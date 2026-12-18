@@ -6,13 +6,14 @@ Village savings group management with a React frontend, a Node.js REST API and P
 
 - React 18 and Vite (`frontend/`)
 - Node.js 20+, Express and JWT (`server/`)
+- Prisma ORM 7 and the PostgreSQL driver adapter for registration, sign-in, and account lookup
 - PostgreSQL (`database/schema.postgres.sql`)
 
-The API keeps the existing `/api/...` routes and response shapes. Existing PHP files are retained as a reference during the move; the Docker service now runs the Node API.
+The API keeps the existing `/api/...` routes and response shapes. Authentication uses Prisma; the existing savings and lending endpoints still use the PostgreSQL driver directly and can be migrated to Prisma as those modules are updated. Existing PHP files are retained as a reference during the move; the Docker service runs the Node API.
 
 ## Run locally
 
-Install Node.js 20+ and configure `DATABASE_URL` in `.env` to the PostgreSQL URL for the environment you want to use. Keep the Neon URL private and out of source control. In the project root:
+Install Node.js 20.19+ and configure `DATABASE_URL` in `.env` to the Neon PostgreSQL URL for this project. Keep the URL private and out of source control. In the project root:
 
 ```powershell
 if (!(Test-Path .env)) { Copy-Item .env.example .env }
@@ -49,7 +50,7 @@ The local API allows loopback browser origins during development. Production dep
 
 ## Create the first administrator
 
-After the schema is ready, generate a bcrypt hash using the installed Node packages:
+The existing active administrator was copied with the original password hash. For a completely empty database, generate a bcrypt hash using the installed Node packages:
 
 ```powershell
 node -e "import('bcryptjs').then(async b => console.log(await b.hash('ReplaceThisWithAStrongPassword!', 12)))"
@@ -70,27 +71,27 @@ The schema and API now use PostgreSQL. `scripts/migrate-mysql-to-postgres.js` co
 
 1. Create an empty PostgreSQL database and set its `DATABASE_URL` (or `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASS`) in the environment.
 2. Set `MYSQL_HOST`, `MYSQL_PORT`, `MYSQL_DATABASE`, `MYSQL_USER`, and `MYSQL_PASSWORD` for the current MySQL source. The script also reads the old local `DB_*` values as a source fallback when `MYSQL_*` is not set.
-3. Run `npm run db:setup` to create the PostgreSQL tables.
-4. Run `npm run migrate:mysql-to:postgres` once.
+3. Run `npm run db:setup` to create missing PostgreSQL tables.
+4. Run `npm run migrate:mysql-to:postgres` once, only when the destination tables are empty.
 
 If the MySQL host requires a custom certificate, set `MYSQL_SSL_CA_PATH` to that CA certificate file. The importer verifies TLS certificates; it does not turn off certificate validation. The destination must be empty so the script can preserve row IDs and reset identity sequences without mixing records.
 
 ## Deploy the API on Render
 
-1. Create a PostgreSQL database in Render.
-2. Create a Web Service from this repository and select Docker. Leave the Docker build context and Dockerfile path as `.` and `./Dockerfile`.
-3. Set `DATABASE_URL` to the PostgreSQL **internal** connection string from Render, `JWT_SECRET` to a new random secret (32+ characters), and `CORS_ALLOWED_ORIGINS` to the Vercel frontend origin. The container creates the schema at startup.
+1. Create a Web Service from this repository and select Docker. Leave the Docker build context and Dockerfile path as `.` and `./Dockerfile`.
+2. Set `DATABASE_URL` to the Neon connection string from `.env`, `JWT_SECRET` to a new random secret (32+ characters), and `CORS_ALLOWED_ORIGINS` to the Vercel frontend origin. Add secrets in Render's environment settings; do not commit `.env`. The container creates missing schema objects at startup.
 4. After deployment, check `https://YOUR-API.onrender.com/api/health`.
 
 The API container does not serve the frontend. Deploy `frontend/` as a separate Vercel project: set its Root Directory to `frontend`, set `VITE_API_BASE_URL` to the Render API origin, and add that same Vercel origin to the API's `CORS_ALLOWED_ORIGINS` value. A frontend build uses `npm run build` and writes `frontend/dist`.
 
-To transfer the current MySQL records to the new hosted PostgreSQL database, run the importer from a trusted local machine with both source MySQL and destination PostgreSQL connection variables set. The script will send the selected application rows to the configured PostgreSQL destination. The migration has not been run as part of this code change because a PostgreSQL destination has not been selected/configured here.
+The existing MySQL records have been copied to the configured Neon database: 3 groups, 21 users, 5 savings records, 3 loans, 2 fines, and 114 audit logs. The MySQL source remains unchanged.
 
 ## API routes
 
 | Method | Route | Purpose |
 |---|---|---|
 | POST | `/api/register` | Submit a pending member registration |
+| GET | `/api/public/groups` | List groups a new member may request to join |
 | POST | `/api/login` | Sign in and receive a bearer token |
 | GET | `/api/health` | Check API, PostgreSQL connection and schema |
 | GET | `/api/me` | Get the signed-in user |

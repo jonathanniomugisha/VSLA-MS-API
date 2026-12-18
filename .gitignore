@@ -12,6 +12,7 @@
 /frontend/.vite/
 /.local-postgres/
 /.local-postgres-data/
+/generated/
 
 # Logs and temporary files
 /storage/logs/
