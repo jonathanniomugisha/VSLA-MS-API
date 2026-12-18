@@ -1,0 +1,54 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id           BigInt     @id @default(autoincrement())
+  fullName     String     @map("full_name") @db.VarChar(120)
+  email        String     @unique @db.VarChar(190)
+  phone        String?    @db.VarChar(30)
+  passwordHash String     @map("password_hash") @db.VarChar(255)
+  role         String     @default("member") @db.VarChar(20)
+  groupId      BigInt?    @map("group_id")
+  status       String     @default("pending") @db.VarChar(20)
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  group        VslaGroup? @relation("GroupMembers", fields: [groupId], references: [id], onDelete: SetNull)
+  createdGroups VslaGroup[] @relation("GroupCreator")
+  auditLogs    AuditLog[]  @relation("AuditActor")
+
+  @@map("users")
+}
+
+model VslaGroup {
+  id         BigInt   @id @default(autoincrement())
+  name       String   @unique @db.VarChar(120)
+  location   String   @db.VarChar(180)
+  meetingDay String?  @map("meeting_day") @db.VarChar(20)
+  shareValue Decimal  @default(0) @map("share_value") @db.Decimal(12, 2)
+  createdBy  BigInt   @map("created_by")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  members  User[] @relation("GroupMembers")
+  creator  User   @relation("GroupCreator", fields: [createdBy], references: [id])
+
+  @@map("vsla_groups")
+}
+
+model AuditLog {
+  id        BigInt   @id @default(autoincrement())
+  userId    BigInt?  @map("user_id")
+  action    String   @db.VarChar(100)
+  entity    String   @db.VarChar(60)
+  entityId  BigInt?  @map("entity_id")
+  details   Json?    @db.JsonB
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User? @relation("AuditActor", fields: [userId], references: [id], onDelete: SetNull)
+
+  @@map("audit_logs")
+}

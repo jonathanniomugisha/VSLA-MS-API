@@ -1,14 +1,21 @@
-# Circle frontend
+# Circle React frontend
 
-This static dashboard uses the VSLA-MS API in the parent project.
+The Vite app uses the Node API in the parent project.
 
-## Vercel setup
+## Local development
 
-- Import the GitHub repository into Vercel and set the Root Directory to frontend.
-- Keep the build command as npm run build and the output directory as dist.
-- Set API_BASE_URL to the backend base URL, including /public when the PHP app is served from that folder. For example: https://your-api.example.com.
-- After deployment, add the Vercel production origin to the backend's CORS_ALLOWED_ORIGINS setting.
+```powershell
+Copy-Item .env.example .env
+npm install
+npm run dev
+```
 
-If API_BASE_URL is left blank, open API settings in the app and enter the backend URL. That value is saved in the current browser.
+Set `VITE_API_BASE_URL` to the API origin. The default is `http://localhost:3000`.
 
-The dashboard uses the API's existing login, member, group, savings, loan, repayment, fine, report and audit endpoints. It does not contain or deploy a database.
+## Vercel
+
+- Set the project Root Directory to `frontend`.
+- Build command: `npm run build`.
+- Output directory: `dist`.
+- Set `VITE_API_BASE_URL` to the deployed Node API origin.
+- Add the Vercel site origin to the API's `CORS_ALLOWED_ORIGINS` setting.
